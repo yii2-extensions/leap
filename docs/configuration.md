@@ -113,7 +113,9 @@ analyzed project has installed: none of them depends on a class or member that o
 
 The rules that read configuration arrays, here and in the Yii 22.0 set, leave an array unchanged when its literal does
 not prove the value of an option: the array repeats the key, unpacks another array into it, or has a key that is not a
-string or integer literal. They never remove a value whose expression assigns, increments or calls something.
+string or integer literal. They remove a value only when it is written as a literal, a constant, a variable, or an
+array, strict comparison or condition of those: any other expression, such as a call, an assignment, a property read or
+a string conversion, may run code that the removal would drop.
 
 Notes on the behavior of individual rules:
 

@@ -6,15 +6,19 @@ namespace yii\leap\config;
 
 use InvalidArgumentException;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\NodeVisitor;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
+use Rector\PHPStan\ScopeFetcher;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -144,12 +148,28 @@ final class RemoveIgnoredPropertyRector extends AbstractRector implements Config
                     $ignoredProperty->class,
                 )
             ) {
-                return !SideEffect::in($propertyFetch->var)
-                    && !SideEffect::in($assign->expr);
+                return $this->isInertReceiver($propertyFetch->var) && !SideEffect::in($assign->expr);
             }
         }
 
         return false;
+    }
+
+    /**
+     * Returns whether reading `$receiver` runs no code: an expression without side effects, or a property of `$this`
+     * that the class declares, which PHP reads without calling `__get()`.
+     */
+    private function isInertReceiver(Expr $receiver): bool
+    {
+        if (!SideEffect::in($receiver)) {
+            return true;
+        }
+
+        return $receiver instanceof PropertyFetch
+            && $receiver->var instanceof Variable
+            && $this->isName($receiver->var, 'this')
+            && $receiver->name instanceof Identifier
+            && ScopeFetcher::fetch($receiver)->getClassReflection()?->hasNativeProperty($receiver->name->name) === true;
     }
 
     /**

@@ -5,24 +5,24 @@ declare(strict_types=1);
 namespace yii\leap\config;
 
 use PhpParser\Node;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\AssignOp;
-use PhpParser\Node\Expr\AssignRef;
-use PhpParser\Node\Expr\CallLike;
-use PhpParser\Node\Expr\Clone_;
-use PhpParser\Node\Expr\Eval_;
-use PhpParser\Node\Expr\Exit_;
-use PhpParser\Node\Expr\Include_;
-use PhpParser\Node\Expr\PostDec;
-use PhpParser\Node\Expr\PostInc;
-use PhpParser\Node\Expr\PreDec;
-use PhpParser\Node\Expr\PreInc;
-use PhpParser\Node\Expr\Print_;
-use PhpParser\Node\Expr\ShellExec;
-use PhpParser\Node\Expr\Throw_;
-use PhpParser\Node\Expr\Yield_;
-use PhpParser\Node\Expr\YieldFrom;
+use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
+use PhpParser\Node\Expr\BinaryOp\BooleanOr;
+use PhpParser\Node\Expr\BinaryOp\Coalesce;
+use PhpParser\Node\Expr\BinaryOp\Identical;
+use PhpParser\Node\Expr\BinaryOp\NotIdentical;
+use PhpParser\Node\Expr\BooleanNot;
+use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\Ternary;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Float_;
+use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 
 /**
@@ -31,47 +31,49 @@ use PhpParser\NodeFinder;
 final class SideEffect
 {
     /**
-     * Node classes whose evaluation can change state, at any depth of an expression.
+     * Node classes that only read a value already there: literals, constants, variables, and the arrays and
+     * conditions built from them.
      */
-    private const array NODES = [
-        Assign::class,
-        AssignOp::class,
-        AssignRef::class,
-        CallLike::class,
-        Clone_::class,
-        Eval_::class,
-        Exit_::class,
-        Include_::class,
-        PostDec::class,
-        PostInc::class,
-        PreDec::class,
-        PreInc::class,
-        Print_::class,
-        ShellExec::class,
-        Throw_::class,
-        Yield_::class,
-        YieldFrom::class,
+    private const array INERT = [
+        Array_::class,
+        ArrayItem::class,
+        BooleanAnd::class,
+        BooleanNot::class,
+        BooleanOr::class,
+        ClassConstFetch::class,
+        Coalesce::class,
+        ConstFetch::class,
+        Float_::class,
+        Identical::class,
+        Identifier::class,
+        Int_::class,
+        Name::class,
+        NotIdentical::class,
+        String_::class,
+        Ternary::class,
+        Variable::class,
     ];
 
     /**
-     * Returns whether `$expr`, or an expression nested in it, assigns, increments, calls, instantiates, clones,
-     * includes, prints, yields, throws or exits.
+     * Returns whether `$expr`, or an expression nested in it, is anything but a literal, a constant, a constant of a
+     * named class, a variable, or an array, a strict comparison or a condition of those.
      *
-     * Every call counts, including calls of functions known to be pure, and so does the body of a closure that the
-     * expression declares.
+     * Every other expression counts, because evaluating it may run code: calls and assignments, and also property
+     * reads and array offsets (`__get()`, `offsetGet()`), string casts, concatenations and interpolations
+     * (`__toString()`), and the body of a closure.
      */
     public static function in(Expr $expr): bool
     {
         return (new NodeFinder())->findFirst(
             $expr,
             static function (Node $node): bool {
-                foreach (self::NODES as $class) {
+                foreach (self::INERT as $class) {
                     if ($node instanceof $class) {
-                        return true;
+                        return false;
                     }
                 }
 
-                return false;
+                return true;
             },
         ) !== null;
     }

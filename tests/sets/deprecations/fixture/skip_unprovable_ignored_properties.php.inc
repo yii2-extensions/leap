@@ -41,6 +41,16 @@ final class CountedLogConfig
         return ['class' => FileTarget::class, 'rotateByCopy' => true, 'rotateByCopy' => false];
     }
 
+    public function propertyRead(object $settings): array
+    {
+        return ['class' => FileTarget::class, 'rotateByCopy' => $settings->flags['rotate']];
+    }
+
+    public function dispatchedReceiver(object $registry): void
+    {
+        $registry->target->rotateByCopy = false;
+    }
+
     public function security(Security $peer, int $step): void
     {
         $peer->passwordHashStrategy = ++$step;

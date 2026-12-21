@@ -70,18 +70,23 @@ final class UniqueValidatorComboNotUniqueRector extends AbstractRector implement
             return null;
         }
 
-        $message = $this->configArray->item($node, 'message');
+        if (!ArrayItems::lacks($node, 'message')) {
+            $message = $this->configArray->item($node, 'message');
 
-        if ($message !== null) {
-            return $this->getType($message->value)->isNull()->no() ? $this->removeOption($node, $comboNotUnique) : null;
+            // A repeated `message` key has no single value to prove.
+            return $message !== null && $this->getType($message->value)->isNull()->no()
+                ? $this->removeOption($node, $comboNotUnique)
+                : null;
+        }
+
+        if (ArrayItems::lacks($node, 'targetAttribute')) {
+            return $this->removeOption($node, $comboNotUnique);
         }
 
         $targetAttribute = $this->configArray->item($node, 'targetAttribute')?->value;
 
         if (!$targetAttribute instanceof Array_) {
-            return $targetAttribute === null || $targetAttribute instanceof String_
-                ? $this->removeOption($node, $comboNotUnique)
-                : null;
+            return $targetAttribute instanceof String_ ? $this->removeOption($node, $comboNotUnique) : null;
         }
 
         $count = ArrayItems::entryCount($targetAttribute);

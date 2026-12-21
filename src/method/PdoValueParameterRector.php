@@ -97,23 +97,20 @@ final class PdoValueParameterRector extends AbstractRector implements Documented
      */
     private function parametersArgument(MethodCall $call): Arg|null
     {
-        if ($call->isFirstClassCallable()) {
-            return null;
-        }
+        $argument = null;
 
         if ($this->isName($call->name, 'createCommand')) {
-            return DeclaringClass::ofMethod($this->getType($call->var), 'createCommand', 'yii\db\Connection')
-                ? $call->getArgs()[1] ?? null
+            $argument = DeclaringClass::ofMethod($this->getType($call->var), 'createCommand', 'yii\db\Connection')
+                ? $call->args[1] ?? null
+                : null;
+        } elseif ($this->isName($call->name, 'bindValues')) {
+            $argument = DeclaringClass::ofMethod($this->getType($call->var), 'bindValues', 'yii\db\Command')
+                ? $call->args[0] ?? null
                 : null;
         }
 
-        if ($this->isName($call->name, 'bindValues')) {
-            return DeclaringClass::ofMethod($this->getType($call->var), 'bindValues', 'yii\db\Command')
-                ? $call->getArgs()[0] ?? null
-                : null;
-        }
-
-        return null;
+        // The placeholder of a first-class callable, such as `bindValues(...)`, is not an argument.
+        return $argument instanceof Arg ? $argument : null;
     }
 
     /**

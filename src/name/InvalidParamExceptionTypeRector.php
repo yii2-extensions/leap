@@ -206,28 +206,47 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
             return null;
         }
 
+        // A union that names one of the two classes on its own has `InvalidArgumentException` as a member after the
+        // rename, so an intersection that holds that class is a subset of it, which PHP rejects as redundant.
+        $hasPlainMember = $this->nodeNameResolver->isName($type->types, self::INVALID_ARGUMENT_EXCEPTION)
+            || $this->nodeNameResolver->isName($type->types, self::INVALID_PARAM_EXCEPTION);
         $members = [];
         $changed = false;
 
         foreach ($type->types as $member) {
-            $intersection = $member instanceof IntersectionType ? $this->renameIntersection($member) : null;
+            if ($member instanceof IntersectionType) {
+                $intersection = $this->renameIntersection($member) ?? $member;
 
-            // An intersection reduced to one class would need a check against the other members of the union.
-            if ($intersection instanceof IntersectionType) {
-                $member = $intersection;
-                $changed = true;
+                if (
+                    $hasPlainMember
+                    && (
+                        !$intersection instanceof IntersectionType
+                        || $this->nodeNameResolver->isName($intersection->types, self::INVALID_ARGUMENT_EXCEPTION)
+                    )
+                ) {
+                    $changed = true;
+
+                    continue;
+                }
+
+                if ($intersection !== $member) {
+                    $member = $intersection;
+                    $changed = true;
+                }
             }
 
             $members[] = $member;
         }
 
-        $types = $this->renameTypeList($members);
+        $types = $this->renameTypeList($members) ?? ($changed ? $members : null);
 
         if ($types === null) {
-            return $changed ? new UnionType($members) : null;
+            return null;
         }
 
-        return new UnionType($types);
+        $only = count($types) === 1 ? $types[0] : null;
+
+        return $only instanceof Name || $only instanceof IntersectionType ? $only : new UnionType($types);
     }
 
     /**

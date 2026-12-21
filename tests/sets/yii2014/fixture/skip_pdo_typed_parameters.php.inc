@@ -62,6 +62,8 @@ final class SkipPdoTypedParameters
         $db->createCommand($sql, params: [':named' => [$value, PDO::PARAM_STR]]);
         $db->createCommand($sql, ...[[$value, PDO::PARAM_STR]]);
         $db->createCommand(...);
+        $command->bindValues(...);
+        $db->createCommand($sql)->bindValues(...);
         $db->createCommand($sql)->bindValues();
         $customDb->createCommand($sql, [':custom' => [$value, PDO::PARAM_STR]]);
         $command->bindValues([':custom' => [$value, PDO::PARAM_STR]]);

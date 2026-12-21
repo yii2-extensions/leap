@@ -28,6 +28,26 @@ final class IntersectionHandler
     public function nested((InvalidParamException&Marker)|null $exception, (Countable&Marker)|null $other): void
     {
     }
+
+    public function redundant((InvalidParamException&Marker)|InvalidArgumentException $exception): void
+    {
+    }
+
+    public function redundantAfterRename((InvalidArgumentException&Marker)|InvalidParamException|null $exception): void
+    {
+    }
+
+    public function collapsed((InvalidArgumentException&InvalidParamException)|null $exception): void
+    {
+    }
+
+    public function duplicate((InvalidArgumentException&InvalidParamException)|InvalidParamException $exception): void
+    {
+    }
+
+    public function unrelated((Countable&Marker)|InvalidParamException $exception): void
+    {
+    }
 }
 
 ?>
@@ -60,6 +80,26 @@ final class IntersectionHandler
     }
 
     public function nested((\yii\base\InvalidArgumentException&Marker)|null $exception, (Countable&Marker)|null $other): void
+    {
+    }
+
+    public function redundant(InvalidArgumentException $exception): void
+    {
+    }
+
+    public function redundantAfterRename(\yii\base\InvalidArgumentException|null $exception): void
+    {
+    }
+
+    public function collapsed(\yii\base\InvalidArgumentException|null $exception): void
+    {
+    }
+
+    public function duplicate(\yii\base\InvalidArgumentException $exception): void
+    {
+    }
+
+    public function unrelated((Countable&Marker)|\yii\base\InvalidArgumentException $exception): void
     {
     }
 }

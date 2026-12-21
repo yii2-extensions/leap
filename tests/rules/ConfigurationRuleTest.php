@@ -103,6 +103,8 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 [174, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
                 [175, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
                 [176, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
+                [200, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
+                [201, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
             ],
         );
     }

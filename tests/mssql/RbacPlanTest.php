@@ -77,12 +77,12 @@ final class RbacPlanTest extends TestCase
         self::assertSame(
             [
                 'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_copy]',
-                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_copy] FOREIGN KEY ([parent]) '
-                . 'REFERENCES [dbo].[auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
                 'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_parent]',
+                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_parent] FOREIGN KEY ([parent]) '
+                . 'REFERENCES [dbo].[auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
             ],
             array_map(static fn(Statement $statement): string => $statement->sql, $plan->statements()),
-            'Only the first wrong key is recreated.',
+            'Every wrong key is dropped before the last one is recreated.',
         );
 
         $satisfiedLater = [

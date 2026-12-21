@@ -188,3 +188,25 @@ final class ShapedForm extends Model
     }
 }
 
+final class UnionForm extends Model
+{
+    public function rules(): array
+    {
+        $empty = $this->flag() ? null : '';
+        $emptyOrList = $this->flag() ? [] : null;
+        $maybe = $this->flag() ? null : 'png';
+
+        return [
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => $empty],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => $emptyOrList],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => $maybe],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => ['png']],
+        ];
+    }
+
+    private function flag(): bool
+    {
+        return true;
+    }
+}
+

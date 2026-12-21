@@ -22,8 +22,9 @@ use function strtolower;
  * emulated the cascades with `INSTEAD OF` triggers, whose `NOCHECK`/`CHECK CONSTRAINT` pair leaves the `child` key not
  * trusted.
  *
- * A foreign key with other actions is dropped and recreated under its own name, or only dropped when another key of
- * the same columns already has the required actions; a missing one is added without a name,
+ * A foreign key with other actions is dropped and recreated under its own name; of several keys of the same columns
+ * only the last one with other actions is recreated, after the others are dropped, and none when a key already has
+ * the required actions; a missing one is added without a name,
  * so SQL Server generates one as for a fresh install; a disabled or not trusted one is checked again with
  * `WITH CHECK CHECK CONSTRAINT`. The legacy triggers are recognized by the names the Yii 2.0.x migrations give them; any
  * other `INSTEAD OF` trigger on the item table is reported and kept.
@@ -195,13 +196,23 @@ final readonly class RbacPlan
             $satisfied = $satisfied || ($foreignKey->onDelete === $onDelete && $foreignKey->onUpdate === $onUpdate);
         }
 
+        // Every key with other actions is dropped before one of them is recreated: a remaining cascade of a key
+        // still to be dropped would be a second cascade path for the new one.
+        $recreated = null;
+
+        foreach ($links as $foreignKey) {
+            if (!$satisfied && ($foreignKey->onDelete !== $onDelete || $foreignKey->onUpdate !== $onUpdate)) {
+                $recreated = $foreignKey;
+            }
+        }
+
         foreach ($links as $foreignKey) {
             $constraint = Identifier::quote($foreignKey->name);
 
             if ($foreignKey->onDelete !== $onDelete || $foreignKey->onUpdate !== $onUpdate) {
                 $statements = [new Statement("ALTER TABLE {$table->quoted()} DROP CONSTRAINT $constraint")];
 
-                if (!$satisfied) {
+                if ($foreignKey === $recreated) {
                     $statements[] = self::addStatement(
                         $table,
                         $column,
@@ -211,7 +222,6 @@ final readonly class RbacPlan
                         $onUpdate,
                         $foreignKey->name,
                     );
-                    $satisfied = true;
                 }
 
                 $findings[] = new RbacFinding(
