@@ -18,6 +18,8 @@ use yii\web\DbSession;
 
 use function json_decode;
 
+use const PHP_EOL;
+
 /**
  * End-to-end tests for {@see LeapController} in a Yii 2.0.56 console application with an in-memory SQLite connection,
  * run through the application router as `php yii leap/check` runs it.
@@ -51,12 +53,12 @@ final class LeapControllerTest extends TestCase
         self::assertSame(ExitCode::OK, $exitCode, 'No failure.');
         self::assertStringStartsWith('[PASS] php console: observed PHP ', $controller->output, 'First line.');
         self::assertStringContainsString(
-            "[SKIP] mssql-session session: skipped: the session column change belongs to Yii 22.0\n",
+            '[SKIP] mssql-session session: skipped: the session column change belongs to Yii 22.0' . PHP_EOL,
             $controller->output,
             'Skipped checks are printed with the reason.',
         );
         self::assertStringEndsWith(
-            "Yii 2.0.56 to 2.0.56: 15 checks, 3 passed, 0 failed, 0 warnings, 2 info, 10 skipped.\n",
+            'Yii 2.0.56 to 2.0.56: 15 checks, 3 passed, 0 failed, 0 warnings, 2 info, 10 skipped.' . PHP_EOL,
             $controller->output,
             'Summary line last.',
         );
@@ -68,7 +70,7 @@ final class LeapControllerTest extends TestCase
         [$exitCode, $controller] = self::check(['22.0', 'format' => 'xml']);
 
         self::assertSame(ExitCode::USAGE, $exitCode, 'Usage error.');
-        self::assertSame("Invalid format 'xml': expected 'text' or 'json'.\n", $controller->error, 'Error message.');
+        self::assertSame("Invalid format 'xml': expected 'text' or 'json'." . PHP_EOL, $controller->error, 'Error message.');
         self::assertSame('', $controller->output, 'No report.');
     }
 
@@ -77,7 +79,7 @@ final class LeapControllerTest extends TestCase
         [$exitCode, $controller] = self::check(['3.0']);
 
         self::assertSame(ExitCode::USAGE, $exitCode, 'Usage error.');
-        self::assertSame("Expected a Yii 2.0.x or Yii 22.x version, got \"3.0\".\n", $controller->error, 'Error message.');
+        self::assertSame('Expected a Yii 2.0.x or Yii 22.x version, got "3.0".' . PHP_EOL, $controller->error, 'Error message.');
         self::assertSame('', $controller->output, 'No report.');
     }
 
@@ -113,12 +115,12 @@ final class LeapControllerTest extends TestCase
         );
 
         self::assertStringContainsString(
-            "[SKIP] mssql-session web_session: skipped: the session connection uses the 'sqlite' driver, not SQL Server\n",
+            "[SKIP] mssql-session web_session: skipped: the session connection uses the 'sqlite' driver, not SQL Server" . PHP_EOL,
             $controller->output,
             'The table option is used on the connection option.',
         );
         self::assertStringContainsString(
-            "[SKIP] mssql-rbac acl: skipped: the application has no yii\\rbac\\DbManager component 'acl'\n",
+            "[SKIP] mssql-rbac acl: skipped: the application has no yii\\rbac\\DbManager component 'acl'" . PHP_EOL,
             $controller->output,
             'The DbManager option is used.',
         );
