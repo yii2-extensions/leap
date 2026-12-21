@@ -240,22 +240,28 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
                 }
 
                 // The rename can make two intersections equal, which PHP rejects as a duplicate.
-                $signature = $this->signature($member);
+                if ($member instanceof IntersectionType) {
+                    $signature = $this->signature($member);
 
-                if (in_array($signature, $signatures, true)) {
-                    continue;
+                    if (in_array($signature, $signatures, true)) {
+                        continue;
+                    }
+
+                    $signatures[] = $signature;
                 }
-
-                $signatures[] = $signature;
             }
 
             $members[] = $member;
         }
 
-        $types = $this->renameTypeList($members) ?? ($changed ? $members : null);
+        $types = $this->renameTypeList($members);
 
         if ($types === null) {
-            return null;
+            if (!$changed) {
+                return null;
+            }
+
+            $types = $members;
         }
 
         $only = count($types) === 1 ? $types[0] : null;
@@ -298,13 +304,13 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
 
     /**
      * Returns the lowercase member names of `$type` in alphabetical order, which identify an intersection whatever
-     * the order of its members; a single class gives its name.
+     * the order and the letter case of its members.
      */
-    private function signature(IntersectionType|Name $type): string
+    private function signature(IntersectionType $type): string
     {
         $names = [];
 
-        foreach ($type instanceof Name ? [$type] : $type->types as $member) {
+        foreach ($type->types as $member) {
             $names[] = strtolower($this->getName($member) ?? '');
         }
 

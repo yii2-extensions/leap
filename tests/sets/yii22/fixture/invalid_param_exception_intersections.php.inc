@@ -60,6 +60,10 @@ final class IntersectionHandler
     public function distinct((InvalidParamException&Marker)|(Countable&Marker) $exception): void
     {
     }
+
+    public function equalInAnotherCase((InvalidParamException&Marker)|(\yii\base\INVALIDARGUMENTEXCEPTION&MARKER) $exception): void
+    {
+    }
 }
 
 ?>
@@ -124,6 +128,10 @@ final class IntersectionHandler
     }
 
     public function distinct((\yii\base\InvalidArgumentException&Marker)|(Countable&Marker) $exception): void
+    {
+    }
+
+    public function equalInAnotherCase(\yii\base\InvalidArgumentException&Marker $exception): void
     {
     }
 }
