@@ -48,6 +48,10 @@ final class PropertyAccessRuleTest extends DetectionRuleTestCase
                 [76, 'leap.removedProperty', 'Assignment to yii\\BaseYii::$classMap: removed in Yii 22.0.', 'Use Composer.'],
                 [77, 'leap.removedProperty', 'Access to yii\\BaseYii::$classMap: removed in Yii 22.0.', 'Use Composer.'],
                 [79, 'leap.removedProperty', 'Assignment to yii\\base\\View::$cacheStack: removed in Yii 22.0.', 'Use getDynamicContents().'],
+                [108, 'leap.changedBehavior', 'Access to yii\\db\\ActiveQuery::$select: normalized for Active Record since Yii 2.0.21.', 'Read by alias.'],
+                [108, 'leap.changedBehavior', 'Access to yii\\db\\Query::$select: normalized since Yii 2.0.21.', 'Read by alias.'],
+                [109, 'leap.changedBehavior', 'Access to yii\\db\\ActiveQuery::$select: normalized for Active Record since Yii 2.0.21.', 'Read by alias.'],
+                [109, 'leap.changedBehavior', 'Access to yii\\db\\Query::$select: normalized since Yii 2.0.21.', 'Read by alias.'],
             ],
         );
     }

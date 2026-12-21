@@ -275,3 +275,33 @@ final class UpperInitController extends \yii\web\Controller
         PARENT::INIT();
     }
 }
+
+final class VariadicMigration extends \m140506_102106_rbac_init
+{
+    protected function buildFkClause(...$arguments): string
+    {
+        return '';
+    }
+
+    protected function isMSSQL(...$arguments)
+    {
+        return false;
+    }
+}
+
+final class ShortVariadicMigration extends \m140506_102106_rbac_init
+{
+    protected function buildFkClause($delete = '', ...$arguments): string
+    {
+        return '';
+    }
+}
+
+final class EmptyParametersMigration extends \m140506_102106_rbac_init
+{
+    protected function buildFkClause(): string
+    {
+        return '';
+    }
+}
+

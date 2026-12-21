@@ -7,12 +7,15 @@ namespace yii\leap\tests\rules;
 use PHPStan\Rules\Rule;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use yii\leap\rules\Change;
+use yii\leap\rules\condition\ComboNotUniqueRewritable;
 use yii\leap\rules\condition\ExactClass;
 use yii\leap\rules\condition\OptionAbsent;
 use yii\leap\rules\condition\OptionArrayCount;
 use yii\leap\rules\condition\OptionConstant;
+use yii\leap\rules\condition\OptionLiteral;
 use yii\leap\rules\condition\OptionValue;
 use yii\leap\rules\condition\OtherOption;
+use yii\leap\rules\condition\OtherOptionEmpty;
 use yii\leap\rules\ConfigurationRule;
 use yii\leap\rules\Context;
 use yii\leap\rules\Detection;
@@ -74,6 +77,32 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 [106, 'leap.removedProperty', "Option 'passwordHashStrategy' of yii\\base\\Security: removed in Yii 22.0.", $set14],
                 [116, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
                 [117, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
+                [137, 'leap.changedBehavior', "Option 'targetAttribute' of yii\\validators\\UniqueValidator: skipped on error since Yii 2.0.46.", 'Set skipOnError.'],
+                [141, 'leap.removedProperty', "Option 'passwordHashStrategy' of yii\\base\\Security: removed in Yii 22.0.", 'Remove the option.'],
+                [143, 'leap.removedProperty', "Option 'commandClass' of yii\\db\\Connection: removed in Yii 22.0.", 'Use commandMap.'],
+                [144, 'leap.removedProperty', "Option 'commandClass' of yii\\db\\Connection: removed in Yii 22.0.", $set22],
+                [155, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
+                [156, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
+                [157, 'leap.changedBehavior', "Option 'checkExtensionByMimeType' of yii\\validators\\FileValidator: checked since Yii 2.0.56.", 'Review the option.'],
+                [161, 'leap.changedBehavior', "Option 'rule' of yii\\validators\\EachValidator: also each rule since Yii 2.0.35.", 'Review the rule.'],
+                [161, 'leap.changedBehavior', "Option 'rule' of yii\\validators\\EachValidator: each rule since Yii 2.0.35.", 'Review the rule.'],
+                [162, 'leap.changedBehavior', "Option 'rule' of yii\\validators\\EachValidator: also each rule since Yii 2.0.35.", 'Review the rule.'],
+                [162, 'leap.changedBehavior', "Option 'rule' of yii\\validators\\EachValidator: each rule since Yii 2.0.35.", 'Review the rule.'],
+                [163, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [164, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
+                [164, 'leap.changedBehavior', "Option 'targetAttribute' of yii\\validators\\UniqueValidator: skipped on error since Yii 2.0.46.", 'Set skipOnError.'],
+                [165, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [166, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
+                [167, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [168, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
+                [169, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [170, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [171, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [172, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [173, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [174, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", 'Use message.'],
+                [175, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
+                [176, 'leap.removedProperty', "Option 'comboNotUnique' of yii\\validators\\UniqueValidator: removed in Yii 22.0.", $set14],
             ],
         );
     }
@@ -111,7 +140,7 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 message: 'removed in Yii 22.0.',
                 tip: 'Use commandMap.',
                 set: 'YII_22',
-                setConditions: [new OptionValue(['yii\db\Command'])],
+                setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral()],
             ),
             new Detection(
                 id: 'T03',
@@ -177,7 +206,7 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 message: 'removed in Yii 22.0.',
                 tip: 'Use message.',
                 set: 'YII_2_0_14',
-                setConditions: [new ExactClass('yii\validators\UniqueValidator')],
+                setConditions: [new ExactClass('yii\validators\UniqueValidator'), new ComboNotUniqueRewritable()],
             ),
             new Detection(
                 id: 'T10',
@@ -188,7 +217,7 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 change: Change::ChangedBehavior,
                 message: 'checked since Yii 2.0.56.',
                 tip: 'Review the option.',
-                conditions: [new OptionValue([true]), new OtherOption('extensions', [], false)],
+                conditions: [new OptionValue([true]), new OtherOptionEmpty('extensions')],
             ),
             new Detection(
                 id: 'T06',

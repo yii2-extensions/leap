@@ -41,6 +41,7 @@ final class MemberDeclarationRuleTest extends DetectionRuleTestCase
                 [106, 'leap.memberCollision', 'Property leap\\fixture\\declaration\\PostController::$request: added in Yii 2.0.36.', 'Rename it.'],
                 [108, 'leap.changedBehavior', 'Method leap\\fixture\\declaration\\PostController::init(): changed in Yii 2.0.36.', "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_36 rewrites this code."],
                 [116, 'leap.changedBehavior', 'Method leap\\fixture\\declaration\\RestController::init(): changed in Yii 2.0.36.', 'Call parent::init().'],
+                [132, 'leap.changedBehavior', 'Method leap\\fixture\\declaration\\StaticInitController::init(): changed in Yii 2.0.36.', 'Call parent::init().'],
                 [140, 'leap.memberCollision', 'Property leap\\fixture\\declaration\\PromotedController::$request: added in Yii 2.0.36.', 'Rename it.'],
                 [148, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\AppMigration::isMSSQL(): affected in Yii 2.0.14.', 'Review it.'],
                 [153, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\AppMigration::buildFkClause(): affected in Yii 2.0.14.', 'Review it.'],
@@ -59,6 +60,8 @@ final class MemberDeclarationRuleTest extends DetectionRuleTestCase
                 [239, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\ReturnThrowingIdentity::getAuthKey(): affected in Yii 2.0.14.', 'Review it.'],
                 [265, 'leap.changedBehavior', 'Method leap\\fixture\\declaration\\MethodInitController::init(): changed in Yii 2.0.36.', "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_36 rewrites this code."],
                 [198, 'leap.memberCollision', 'Property leap\\fixture\\declaration\\AppView::$isPageEnded: added in Yii 2.0.48.', "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_14 rewrites this code."],
+                [286, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\VariadicMigration::isMSSQL(): affected in Yii 2.0.14.', 'Review it.'],
+                [302, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\EmptyParametersMigration::buildFkClause(): affected in Yii 2.0.14.', 'Review it.'],
             ],
         );
     }
@@ -90,7 +93,7 @@ final class MemberDeclarationRuleTest extends DetectionRuleTestCase
                 tip: 'Call parent::init().',
                 conditions: [new WithoutParentCall()],
                 set: 'YII_2_0_36',
-                setConditions: [new ParentInheritsMethod('yii\base\Controller')],
+                setConditions: [new ParentInheritsMethod('yii\base\Controller'), new WithoutParentCall(true)],
             ),
             self::method('m140506_102106_rbac_init', 'isMSSQL', [new IncompatibleSignature(0)]),
             self::method('m140506_102106_rbac_init', 'buildFkClause', [new IncompatibleSignature(3)]),

@@ -6,12 +6,15 @@ namespace yii\leap\config;
 
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\Type;
 
 use function array_map;
 use function count;
+use function in_array;
+use function is_numeric;
 use function ltrim;
 
 /**
@@ -59,16 +62,76 @@ final class ArrayItems
     }
 
     /**
-     * Returns the item of `$array` whose key is the string literal `$key`, or `null` without one.
+     * Returns the number of entries of `$array`, or `null` when it is unknown: an item is unpacked, a key is not a
+     * string literal, or a key is repeated or numeric and may therefore replace another entry.
+     */
+    public static function entryCount(Array_ $array): int|null
+    {
+        $keys = [];
+
+        foreach ($array->items as $item) {
+            if ($item->unpack) {
+                return null;
+            }
+
+            if ($item->key === null) {
+                continue;
+            }
+
+            if (!$item->key instanceof String_ || is_numeric($item->key->value) || in_array($item->key->value, $keys, true)) {
+                return null;
+            }
+
+            $keys[] = $item->key->value;
+        }
+
+        return count($array->items);
+    }
+
+    /**
+     * Returns the item of `$array` whose key is the string literal `$key`, or `null` when no single item provably
+     * holds that key.
+     *
+     * The result is `null` for an array without the key, and also for an array whose effective value of the key is
+     * unknown: one that repeats the key, unpacks another array or has a key that is not a string or integer literal.
+     * Use {@see lacks()} to tell a missing key from an unknown one.
      */
     public static function item(Array_ $array, string $key): ArrayItem|null
     {
+        $items = self::literalItems($array, $key);
+
+        return $items !== null && count($items) === 1 ? $items[0] : null;
+    }
+
+    /**
+     * Returns whether `$array` provably has no item with the key `$key`: every key is a string or integer literal,
+     * none of them is `$key`, and no other array is unpacked into it.
+     */
+    public static function lacks(Array_ $array, string $key): bool
+    {
+        return self::literalItems($array, $key) === [];
+    }
+
+    /**
+     * Returns the items of `$array` whose key is the string literal `$key`, or `null` when an unpacked item or a key
+     * that is not a literal may hold that key as well.
+     *
+     * @return list<ArrayItem>|null
+     */
+    private static function literalItems(Array_ $array, string $key): array|null
+    {
+        $items = [];
+
         foreach ($array->items as $item) {
+            if ($item->unpack || ($item->key !== null && !$item->key instanceof String_ && !$item->key instanceof Int_)) {
+                return null;
+            }
+
             if ($item->key instanceof String_ && $item->key->value === $key) {
-                return $item;
+                $items[] = $item;
             }
         }
 
-        return null;
+        return $items;
     }
 }

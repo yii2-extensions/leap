@@ -46,6 +46,7 @@ final class MethodCallRuleTest extends DetectionRuleTestCase
                 [75, 'leap.changedBehavior', 'Strict comparison of yii\db\Exception::getCode() with an integer: string code since Yii 2.0.37.', 'Compare with a string.'],
                 [95, 'leap.removedMethod', 'Call to yii\caching\Cache::mget(): alias removed in Yii 22.0.', "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_14 rewrites this code."],
                 [96, 'leap.removedMethod', 'Call to yii\caching\Cache::mget(): alias removed in Yii 22.0.', "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_14 rewrites this code."],
+                [107, 'leap.changedBehavior', 'Strict comparison of yii\db\Exception::getCode() with an integer: string code since Yii 2.0.37.', 'Compare with a string.'],
             ],
         );
     }

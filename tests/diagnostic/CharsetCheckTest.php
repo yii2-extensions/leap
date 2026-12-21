@@ -62,6 +62,17 @@ final class CharsetCheckTest extends TestCase
         self::assertStringEndsWith('ALTER TABLE `app`.`ses``sion` CONVERT TO CHARACTER SET utf8mb4;', ListItem::at($results, 0)->action, 'Each part quoted.');
     }
 
+    public function testQuotedNameSplitsOnlyTheSchema(): void
+    {
+        $results = CharsetCheck::run('db', 'utf8mb4', [['table' => 'app.log.archive', 'purpose' => 'log', 'collation' => 'latin1_bin']]);
+
+        self::assertStringEndsWith(
+            'ALTER TABLE `app`.`log.archive` CONVERT TO CHARACTER SET utf8mb4;',
+            ListItem::at($results, 0)->action,
+            'The table part keeps its dots, as in the collation query.',
+        );
+    }
+
     public function testRunReportsEachTable(): void
     {
         self::assertEquals(

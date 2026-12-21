@@ -122,11 +122,14 @@ final class CharsetCheck
         return $position === false ? $collation : substr($collation, 0, $position);
     }
 
+    /**
+     * Returns `$rawName` quoted for MySQL; only the first dot separates a schema, as in {@see collationQuery()}.
+     */
     private static function quote(string $rawName): string
     {
         return implode(
             '.',
-            array_map(static fn(string $part): string => '`' . str_replace('`', '``', $part) . '`', explode('.', $rawName)),
+            array_map(static fn(string $part): string => '`' . str_replace('`', '``', $part) . '`', explode('.', $rawName, 2)),
         );
     }
 }

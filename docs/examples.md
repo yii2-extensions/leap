@@ -353,10 +353,12 @@ Before:
 ```php
 public function rules()
 {
+    $model = $this;
+
     return [
-        ['title', static function ($attribute, $params, $validator, $current): void {
+        ['title', static function ($attribute, $params, $validator, $current) use ($model): void {
             if (!is_string($current)) {
-                $validator->addError(null, $attribute, 'Not a string.');
+                $validator->addError($model, $attribute, 'Not a string.');
             }
         }],
     ];
@@ -368,10 +370,12 @@ After:
 ```php
 public function rules()
 {
+    $model = $this;
+
     return [
-        ['title', function ($attribute, $params, $validator, $current): void {
+        ['title', function ($attribute, $params, $validator, $current) use ($model): void {
             if (!is_string($current)) {
-                $validator->addError(null, $attribute, 'Not a string.');
+                $validator->addError($model, $attribute, 'Not a string.');
             }
         }],
     ];
@@ -831,9 +835,14 @@ In the maintenance window of the switch, after the database backup and the deplo
 two leap migrations, check again, and serve requests only then:
 
 ```bash
+php yii migrate/new --migrationPath=@vendor/yii2-extensions/leap/migrations
 php yii migrate/up --migrationPath=@vendor/yii2-extensions/leap/migrations --interactive=0
 php yii leap/check 22.0
 ```
+
+`migrate/new` lists what `migrate/up` would apply. When the `migrate` controller of the application configures
+`migrationNamespaces`, the list also holds the pending migrations of those namespaces, which `--interactive=0` applies
+without asking.
 
 ```text
 *** applying m261127_000001_leap_mssql_session_data

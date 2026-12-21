@@ -74,7 +74,11 @@ final class CatalogTest extends TestCase
         self::assertSame(
             <<<'SQL'
             SELECT OBJECT_SCHEMA_NAME([t].[id]) AS [schema_name], OBJECT_NAME([t].[id]) AS [table_name]
-            FROM (SELECT OBJECT_ID(:name, N'U') AS [id]) AS [t]
+            FROM (
+                SELECT OBJECT_ID([n].[name], N'U') AS [id]
+                FROM (SELECT :name AS [name]) AS [n]
+                WHERE PARSENAME([n].[name], 3) IS NULL OR PARSENAME([n].[name], 3) = DB_NAME()
+            ) AS [t]
             WHERE [t].[id] IS NOT NULL
             SQL,
             $statement->sql,

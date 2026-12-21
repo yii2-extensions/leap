@@ -15,7 +15,6 @@ use PhpParser\NodeVisitor;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
-use Rector\DeadCode\SideEffect\SideEffectNodeDetector;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -52,7 +51,6 @@ final class RemoveIgnoredPropertyRector extends AbstractRector implements Config
 
     public function __construct(
         private readonly ConfigArray $configArray,
-        private readonly SideEffectNodeDetector $sideEffectNodeDetector,
     ) {}
 
     /**
@@ -146,8 +144,8 @@ final class RemoveIgnoredPropertyRector extends AbstractRector implements Config
                     $ignoredProperty->class,
                 )
             ) {
-                return !$this->sideEffectNodeDetector->detect($propertyFetch->var)
-                    && !$this->sideEffectNodeDetector->detect($assign->expr);
+                return !SideEffect::in($propertyFetch->var)
+                    && !SideEffect::in($assign->expr);
             }
         }
 
@@ -168,7 +166,7 @@ final class RemoveIgnoredPropertyRector extends AbstractRector implements Config
 
             if (
                 $item === null
-                || $this->sideEffectNodeDetector->detect($item->value)
+                || SideEffect::in($item->value)
                 || !DeclaringClass::ofRemovedProperty($type, $ignoredProperty->property, $ignoredProperty->class)
             ) {
                 continue;

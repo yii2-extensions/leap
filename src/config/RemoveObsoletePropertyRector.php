@@ -11,6 +11,7 @@ use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\New_;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
@@ -122,7 +123,7 @@ final class RemoveObsoletePropertyRector extends AbstractRector implements Confi
     /**
      * Returns whether `$expr` is a constant expression that provably equals `$value`.
      *
-     * A class name must be a string literal or a class constant, such as `Foo::class`; a boolean must be a constant
+     * A class name must be a string literal or a constant of a named class, such as `Foo::class`; a boolean must be a constant
      * such as `false`. Other expressions are rejected even when their type is known, because they may have side
      * effects. `$object::class`, which may name a subclass at runtime, is rejected by
      * {@see ConfigArray::className()}.
@@ -130,7 +131,7 @@ final class RemoveObsoletePropertyRector extends AbstractRector implements Confi
     private function hasValue(Expr $expr, bool|string $value): bool
     {
         if (is_string($value)) {
-            return ($expr instanceof String_ || $expr instanceof ClassConstFetch)
+            return ($expr instanceof String_ || ($expr instanceof ClassConstFetch && $expr->class instanceof Name))
                 && $this->configArray->className($expr) === $value;
         }
 

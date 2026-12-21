@@ -96,3 +96,15 @@ final class Calls
         \Yii::$app->getCache()->mget(['a']);
     }
 }
+
+final class CallableComparisons
+{
+    public function run(\yii\db\Exception $exception): array
+    {
+        return [
+            $exception->getCode(...) === 23000,
+            23000 === $exception->getCode(...),
+            $exception->getCode() !== 23000,
+        ];
+    }
+}

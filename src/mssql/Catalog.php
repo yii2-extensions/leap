@@ -75,14 +75,21 @@ final class Catalog
 
     /**
      * Returns the query that resolves the raw table name `$rawName` (as Yii resolves it, prefix applied) to its
-     * schema and name; it returns no row when the table does not exist.
+     * schema and name; it returns no row when the table does not exist in the database of the connection.
+     *
+     * A name that carries another database returns no row either: object IDs are unique per database only, so the
+     * ID of a table in another database would name an unrelated table of this one.
      */
     public static function tableQuery(string $rawName): Statement
     {
         return new Statement(
             <<<'SQL'
             SELECT OBJECT_SCHEMA_NAME([t].[id]) AS [schema_name], OBJECT_NAME([t].[id]) AS [table_name]
-            FROM (SELECT OBJECT_ID(:name, N'U') AS [id]) AS [t]
+            FROM (
+                SELECT OBJECT_ID([n].[name], N'U') AS [id]
+                FROM (SELECT :name AS [name]) AS [n]
+                WHERE PARSENAME([n].[name], 3) IS NULL OR PARSENAME([n].[name], 3) = DB_NAME()
+            ) AS [t]
             WHERE [t].[id] IS NOT NULL
             SQL,
             [':name' => Identifier::objectName($rawName)],

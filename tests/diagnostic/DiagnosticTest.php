@@ -12,9 +12,11 @@ use yii\BaseYii;
 use yii\caching\DbCache;
 use yii\caching\FileCache;
 use yii\db\Connection;
+use yii\db\Exception as DbException;
 use yii\i18n\DbMessageSource;
 use yii\i18n\PhpMessageSource;
 use yii\leap\db\Reader;
+use yii\leap\db\Statement;
 use yii\leap\diagnostic\Diagnostic;
 use yii\leap\diagnostic\Options;
 use yii\leap\diagnostic\Report;
@@ -158,6 +160,44 @@ final class DiagnosticTest extends TestCase
             self::first($on22, 'alias-bower')->observed,
             'Yii 22.0 registers no @bower, so any value comes from the application.',
         );
+    }
+
+    public function testCatalogFailuresStayInTheReport(): void
+    {
+        $app = YiiApplication::create(
+            [
+                'components' => [
+                    'mssql' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'driverName' => 'sqlsrv'],
+                    'mysql' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'driverName' => 'mysql'],
+                    'session' => ['class' => DbSession::class, 'db' => 'mssql'],
+                    'authManager' => ['class' => DbManager::class, 'db' => 'mssql'],
+                    'dbCache' => ['class' => DbCache::class, 'db' => 'mysql'],
+                ],
+            ],
+        );
+        $failing = new class implements Reader {
+            public function rows(Statement $statement): array
+            {
+                throw new DbException('secret host', [], '08001');
+            }
+        };
+
+        $report = (new Diagnostic($app, new Options(), static fn(Connection $db): Reader => $failing))->run('22.0');
+        $expected = static fn(string $check, string $subject): Result => new Result(
+            $check,
+            $subject,
+            Status::Fail,
+            'check failed (yii\db\Exception, code 08001)',
+            'a reachable database and a resolvable component',
+            'fix the connection or the component configuration and run the diagnostic again.',
+        );
+
+        self::assertEquals([$expected('mssql-session', 'session')], self::results($report, 'mssql-session'), 'Session.');
+        self::assertEquals([$expected('mssql-rbac', 'authManager')], self::results($report, 'mssql-rbac'), 'RBAC.');
+        self::assertEquals([$expected('mysql-charset', 'tables')], self::results($report, 'mysql-charset'), 'Charset.');
+        self::assertSame('php', ListItem::at($report->results, 0)->check, 'Earlier results are kept.');
+        self::assertNotSame([], self::results($report, 'pgsql-mutex'), 'Later checks still run.');
+        self::assertStringNotContainsString('secret', $report->json(), 'Exception messages are not printed.');
     }
 
     public function testComposerMetadataMissing(): void

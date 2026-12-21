@@ -19,6 +19,7 @@ use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
 use PHPStan\Php\PhpVersion;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\NativeTypePosition;
 use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
@@ -47,8 +48,8 @@ use function sprintf;
  * - the last statement of the body is a `return` with a value or a `throw`, so the method cannot end without
  *   returning;
  * - the body contains no `yield`;
- * - every `return` has a value whose native type is a subtype of the type, or returns `parent::` of the same method,
- *   which Yii 22.0 declares with the type.
+ * - every `return` has a value whose native type is a subtype of the type, or returns `parent::` of the same method
+ *   when that call reaches the framework method, which Yii 22.0 declares with the type.
  *
  * A `void` type is added instead when the body contains no `yield` and no `return` with a value, which includes a
  * method without a body.
@@ -155,7 +156,7 @@ final class AddOverrideReturnTypeRector extends AbstractRector implements Config
                     $classMethod->returnType !== null
                     || !$this->isName($classMethod, $returnType->getMethod())
                     || !Ancestor::isInherited($classReflection, $returnType->getClass())
-                    || !$this->returnsOnly($classMethod, $returnType->getMethod(), $returnType->getReturnType())
+                    || !$this->returnsOnly($classMethod, $returnType, $classReflection)
                 ) {
                     continue;
                 }
@@ -193,8 +194,13 @@ final class AddOverrideReturnTypeRector extends AbstractRector implements Config
      * Returns whether every way out of `$classMethod`, an override of the method `$method`, returns a value of `$type`
      * or throws; for a `void` type, whether no way out returns a value.
      */
-    private function returnsOnly(ClassMethod $classMethod, string $method, Type $type): bool
-    {
+    private function returnsOnly(
+        ClassMethod $classMethod,
+        AddReturnTypeDeclaration $returnType,
+        ClassReflection $classReflection,
+    ): bool {
+        $type = $returnType->getReturnType();
+
         if ($this->betterNodeFinder->hasInstancesOfInFunctionLikeScoped($classMethod, [Yield_::class, YieldFrom::class])) {
             return false;
         }
@@ -222,7 +228,7 @@ final class AddOverrideReturnTypeRector extends AbstractRector implements Config
         }
 
         foreach ($returns as $return) {
-            if ($return->expr === null || !$this->returnsValueOf($return->expr, $type, $method)) {
+            if ($return->expr === null || !$this->returnsValueOf($return->expr, $returnType, $classReflection)) {
                 return false;
             }
         }
@@ -231,19 +237,29 @@ final class AddOverrideReturnTypeRector extends AbstractRector implements Config
     }
 
     /**
-     * Returns whether `$expr` provably evaluates to a value of `$type` in an override of the method `$method`.
+     * Returns whether `$expr` provably evaluates to a value of the type of `$returnType` in an override of its method
+     * declared by the class `$classReflection`.
+     *
+     * A `parent::` call of the method counts when it reaches the framework method, which Yii 22.0 declares with the
+     * type: no class between `$classReflection` and the configured class declares the method. Creating a callable
+     * with `parent::method(...)` is not a call.
      */
-    private function returnsValueOf(Expr $expr, Type $type, string $method): bool
-    {
+    private function returnsValueOf(
+        Expr $expr,
+        AddReturnTypeDeclaration $returnType,
+        ClassReflection $classReflection,
+    ): bool {
         if (
             $expr instanceof StaticCall
+            && !$expr->isFirstClassCallable()
             && $expr->class instanceof Name
             && $expr->class->toLowerString() === 'parent'
-            && $this->isName($expr->name, $method)
+            && $this->isName($expr->name, $returnType->getMethod())
+            && Ancestor::parentInheritsMethod($classReflection, $returnType->getMethod(), $returnType->getClass())
         ) {
             return true;
         }
 
-        return $type->isSuperTypeOf($this->getNativeType($expr))->yes();
+        return $returnType->getReturnType()->isSuperTypeOf($this->getNativeType($expr))->yes();
     }
 }

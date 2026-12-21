@@ -95,3 +95,19 @@ final class MoreFetches
         return [$magic->select, $query->select];
     }
 }
+
+final class DestructuringTargets
+{
+    public function run(ActiveQuery $query, array $rows): array
+    {
+        [$query->select] = $rows;
+        list($query->select) = $rows;
+        [[$query->select]] = $rows;
+        ['columns' => $query->select] = $rows;
+        [$query->select['id']] = $rows;
+        [$first] = [$query->select];
+        $copy = [$query->select];
+
+        return [$first, $copy];
+    }
+}

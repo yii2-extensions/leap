@@ -177,6 +177,7 @@ final class MethodCallRule extends DetectionRule implements Rule
         if (
             !($call instanceof MethodCall || $call instanceof NullsafeMethodCall)
             || !$call->name instanceof Identifier
+            || $call->isFirstClassCallable()
             || !$scope->getType($other)->isInteger()->yes()
         ) {
             return [];

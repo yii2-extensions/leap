@@ -10,6 +10,7 @@ use function dirname;
 use function file_get_contents;
 use function is_array;
 use function is_file;
+use function is_readable;
 use function is_string;
 use function json_decode;
 
@@ -104,12 +105,18 @@ final class ComposerMetadata
      */
     private static function read(string $path): array|null
     {
-        if (!is_file($path)) {
+        if (!is_file($path) || !is_readable($path)) {
+            return null;
+        }
+
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
             return null;
         }
 
         try {
-            $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+            $data = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }

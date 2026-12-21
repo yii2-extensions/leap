@@ -8,14 +8,12 @@ use PhpParser\Node;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\String_;
-use Rector\DeadCode\SideEffect\SideEffectNodeDetector;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
 use Rector\RuleDoc\RuleDefinition;
 
 use function assert;
-use function count;
 use function in_array;
 
 /**
@@ -38,7 +36,6 @@ final class UniqueValidatorComboNotUniqueRector extends AbstractRector implement
 
     public function __construct(
         private readonly ConfigArray $configArray,
-        private readonly SideEffectNodeDetector $sideEffectNodeDetector,
     ) {}
 
     public function getNodeTypes(): array
@@ -87,7 +84,7 @@ final class UniqueValidatorComboNotUniqueRector extends AbstractRector implement
                 : null;
         }
 
-        $count = $this->countItems($targetAttribute);
+        $count = ArrayItems::entryCount($targetAttribute);
 
         if ($count === null) {
             return null;
@@ -117,23 +114,9 @@ final class UniqueValidatorComboNotUniqueRector extends AbstractRector implement
         return in_array($this->configArray->className($type->value), ['unique', self::UNIQUE_VALIDATOR], true);
     }
 
-    /**
-     * Returns the number of items of `$array`, or `null` when an unpacked item makes it unknown.
-     */
-    private function countItems(Array_ $array): int|null
-    {
-        foreach ($array->items as $item) {
-            if ($item->unpack) {
-                return null;
-            }
-        }
-
-        return count($array->items);
-    }
-
     private function removeOption(Array_ $array, ArrayItem $comboNotUnique): Array_|null
     {
-        if ($this->sideEffectNodeDetector->detect($comboNotUnique->value)) {
+        if (SideEffect::in($comboNotUnique->value)) {
             return null;
         }
 

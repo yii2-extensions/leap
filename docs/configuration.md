@@ -111,6 +111,10 @@ behavior. Before Yii 2.0.46, `'rotateByCopy' => false` still selected rotation b
 checks and type declarations of that class. The rules give the same result whichever Yii 2.0.x release, or Yii 22.0, the
 analyzed project has installed: none of them depends on a class or member that only a newer release declares.
 
+The rules that read configuration arrays, here and in the Yii 22.0 set, leave an array unchanged when its literal does
+not prove the value of an option: the array repeats the key, unpacks another array into it, or has a key that is not a
+string or integer literal. They never remove a value whose expression assigns, increments or calls something.
+
 Notes on the behavior of individual rules:
 
 - `ClassNameToClassConstantRector`: `className()` returns the late static binding class, so `self::className()` and
@@ -336,6 +340,12 @@ The set never registers these rules:
 The PHP 8.6 function aliases (`is_integer()` to `is_int()` and similar) and the removal of the third argument of
 `define()` are not applied either: Rector registers them only in its deprecated `php86.php` set, without the PHP version
 bound that the version-based set gives every other configured rule.
+
+Three groups of entries of the configured rules are left out as well. `jpeg2wbmp()` and `png2wbmp()` are not renamed to
+`imagecreatefromjpeg()` and `imagecreatefrompng()`: the removed functions convert a file with five arguments, and the
+new ones load it with one. The `PDO::pgsql*()` and `PDO::sqlite*()` methods are not renamed to their PHP 8.5 names,
+which only `Pdo\Pgsql` and `Pdo\Sqlite` declare, while `new PDO()`, as Yii creates its connections, returns a plain
+`PDO`. `PDO::SQLITE_ATTR_OPEN_FLAGS` is not renamed, because the constant Rector names does not exist.
 
 `ReturnNeverTypeRector` (PHP 8.1) is registered with a constraint. It adds a `never` return type to methods that always
 throw, and an override that returns normally then fails to load. The set calls `withTypeGuardedClasses()` with
@@ -1014,12 +1024,15 @@ Yii 22.0 changes two schemas on SQL Server. The package ships one migration for 
 php yii migrate/up --migrationPath=@vendor/yii2-extensions/leap/migrations
 ```
 
-The command applies only the two leap migrations and records them in the migration history like any other migration.
-Both read the catalog first: on a database already in the required state they change nothing and say so, and running
-them again succeeds without a statement. On a connection whose driver is not `sqlsrv`, `mssql` or `dblib`, or when the
-tables do not exist, they change nothing and say so; when only some RBAC tables exist, the RBAC migration fails without
-a change. Each runs in one transaction, which SQL Server supports for these statements: a failure, such as an orphan row
-that prevents re-checking a foreign key, rolls back every change.
+The option replaces the migration path of the `migrate` controller, so the command lists the two leap migrations and
+records them in the migration history like any other migration. It does not replace `migrationNamespaces`: when the
+application configures namespaces for the controller, their pending migrations are listed and applied as well. Review
+the list that the command prints before confirming it. Both read the catalog first: on a database already in the
+required state they change nothing and say so, and running them again succeeds without a statement. On a connection
+whose driver is not `sqlsrv`, `mssql` or `dblib`, or when the tables do not exist, they change nothing and say so; when
+only some RBAC tables exist, the RBAC migration fails without a change. Each runs in one transaction, which SQL Server
+supports for these statements: a failure, such as an orphan row that prevents re-checking a foreign key, rolls back
+every change.
 
 The session migration converts the table of the `session` component when the console configures a `DbSession`, on its
 connection; otherwise `{{%session}}`, the table of Yii's own session migration, on the migration connection. SQL Server

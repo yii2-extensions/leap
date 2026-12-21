@@ -121,3 +121,70 @@ final class UploadForm extends Model
         ];
     }
 }
+
+final class ShapedConfig
+{
+    /**
+     * @param array{a: string, b?: string} $optionalShape
+     * @param array{a: string, b: string} $requiredShape
+     */
+    public function run(array $optionalShape, array $requiredShape, array $override, string $key, $flag): array
+    {
+        $commandClass = \yii\db\Command::class;
+
+        return [
+            ['class' => UniqueValidator::class, 'targetAttribute' => $optionalShape],
+            ['class' => UniqueValidator::class, 'targetAttribute' => $requiredShape],
+            ['class' => UniqueValidator::class, 'targetAttribute' => ['a', 'b'], 'skipOnError' => false, 'skipOnError' => true],
+            ['class' => UniqueValidator::class, 'targetAttribute' => ['a', 'b'], ...$override],
+            ['class' => UniqueValidator::class, 'targetAttribute' => ['a', 'b'], $key => 1],
+            ['class' => Security::class, 'passwordHashStrategy' => $flag = 'crypt'],
+            ['class' => Security::class, 'passwordHashStrategy' => 'crypt', 'passwordHashStrategy' => 'password_hash'],
+            ['class' => 'yii\db\Connection', 'commandClass' => $commandClass],
+            ['class' => 'yii\db\Connection', 'commandClass' => \yii\db\Command::class],
+        ];
+    }
+}
+
+final class ShapedForm extends Model
+{
+    public function rules(): array
+    {
+        return [
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => 'png'],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => []],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => null],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => ''],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => $this->extensions()],
+            ['a', 'file', 'checkExtensionByMimeType' => true, 'extensions' => [], 'extensions' => 'png'],
+            ['a', 'file', 'checkExtensionByMimeType' => true, ...$this->extensions()],
+            ['a', 'each', 'rule' => ['exist', ...['targetClass' => self::class]]],
+            ['a', 'each', 'rule' => ['exist', $this->key() => self::class]],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'targetAttribute' => $this->extensions()],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => $this->key(), 'targetAttribute' => ['a', 'b']],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'message' => null],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'message' => 'Used.'],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'message' => 'Used.', 'message' => null],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'targetAttribute' => 'a'],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'targetAttribute' => ['a' => 'x', 'a' => 'y']],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'targetAttribute' => ['a'], 'targetAttribute' => 'b'],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => $this->key(), 'targetAttribute' => 'a'],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => $this->key(), 'targetAttribute' => ['a']],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => $this->key()],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => $this->key(), 'message' => 'Used.'],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.', 'targetAttribute' => ['a']],
+            [['a', 'b'], UniqueValidator::class, 'comboNotUnique' => 'Taken.'],
+        ];
+    }
+
+    private function extensions(): array
+    {
+        return [];
+    }
+
+    private function key(): string
+    {
+        return 'targetClass';
+    }
+}
+

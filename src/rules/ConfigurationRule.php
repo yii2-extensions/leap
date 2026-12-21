@@ -122,15 +122,16 @@ final class ConfigurationRule extends DetectionRule implements Rule
     }
 
     /**
-     * Returns whether `$condition` makes a detection match configurations without its option.
+     * Returns whether `$conditions` make a detection match configurations without its option and `$config` provably
+     * lacks the option `$option`.
      *
      * @param list<object> $conditions
      */
-    private function matchesAbsence(array $conditions): bool
+    private function matchesAbsence(array $conditions, Array_ $config, string $option): bool
     {
         foreach ($conditions as $condition) {
             if ($condition instanceof OptionAbsent) {
-                return true;
+                return ArrayItems::lacks($config, $option);
             }
         }
 
@@ -158,7 +159,7 @@ final class ConfigurationRule extends DetectionRule implements Rule
 
             if (
                 !Members::reachesPropertyOf($classReflection, $detection)
-                || $option === null && !$this->matchesAbsence($detection->conditions)
+                || $option === null && !$this->matchesAbsence($detection->conditions, $config, $detection->member)
                 || !$this->holds($detection->conditions, $config, $option, $class, $scope)
             ) {
                 continue;

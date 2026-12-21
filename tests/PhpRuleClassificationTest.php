@@ -27,7 +27,9 @@ use function dirname;
 use function getcwd;
 use function glob;
 use function is_string;
+use function ksort;
 use function preg_match;
+use function serialize;
 use function sort;
 use function sprintf;
 use function str_contains;
@@ -112,16 +114,18 @@ final class PhpRuleClassificationTest extends TestCase
     {
         $expected = [];
 
-        foreach (self::classification()['configured'] as [$rule, $boundPhpVersion, $configuration]) {
-            if ($boundPhpVersion <= $phpVersion) {
-                $expected[$rule] = array_merge($expected[$rule] ?? [], $configuration);
+        $classification = self::classification();
+
+        foreach ([...$classification['configured'], ...$classification['excludedEntries']] as $entry) {
+            if ($entry[1] <= $phpVersion) {
+                $expected[$entry[0]] = array_merge($expected[$entry[0]] ?? [], $entry[2]);
             }
         }
 
         self::assertEquals(
-            $expected,
-            self::resolveSet(SetList::PHP_VERSION_BASED_SET, $phpVersion)['configured'],
-            'Configured rules and their PHP versions must match the version-based set.',
+            self::sortedEntries($expected),
+            self::sortedEntries(self::resolveSet(SetList::PHP_VERSION_BASED_SET, $phpVersion)['configured']),
+            'Configured rules, excluded entries and their PHP versions must match the version-based set.',
         );
     }
 
@@ -143,11 +147,26 @@ final class PhpRuleClassificationTest extends TestCase
             ...$classification['excluded'],
             ...$classification['constrained'],
             ...array_map(static fn(array $entry): string => $entry[2], $classification['excludedConfigured']),
+            ...array_map(static fn(array $entry): string => $entry[3], $classification['excludedEntries']),
         ];
 
         foreach ($reasons as $reason) {
             self::assertNotSame('', $reason, 'Reason must not be empty.');
             self::assertFalse(str_contains($reason, "\n"), 'Reason must fit on one line.');
+        }
+    }
+
+    public function testRegistersNoExcludedEntry(): void
+    {
+        $classification = self::classification();
+        $registered = self::sortedEntries(self::resolveSet(LeapSetList::PHP, PhpVersion::PHP_10)['configured']);
+
+        foreach ($classification['excludedEntries'] as [$rule, , $entries]) {
+            self::assertNotSame([], $entries, 'Exclusion must name its entries.');
+
+            foreach (array_keys(self::sortedEntries([$rule => $entries])[$rule] ?? []) as $key) {
+                self::assertArrayNotHasKey($key, $registered[$rule] ?? [], 'Set must not register an excluded entry.');
+            }
         }
     }
 
@@ -194,6 +213,7 @@ final class PhpRuleClassificationTest extends TestCase
      *     excluded: array<class-string<RectorInterface>, string>,
      *     configured: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, array<mixed>}>,
      *     excludedConfigured: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, string}>,
+     *     excludedEntries: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, array<mixed>, string}>,
      * }
      */
     private static function classification(): array
@@ -205,6 +225,7 @@ final class PhpRuleClassificationTest extends TestCase
          *     excluded: array<class-string<RectorInterface>, string>,
          *     configured: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, array<mixed>}>,
          *     excludedConfigured: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, string}>,
+         *     excludedEntries: list<array{class-string<ConfigurableRectorInterface>, PhpVersion::*, array<mixed>, string}>,
          * }
          */
         return require self::CLASSIFICATION;
@@ -290,6 +311,31 @@ final class PhpRuleClassificationTest extends TestCase
         }
 
         return ['rules' => $rules, 'configured' => $configured];
+    }
+
+    /**
+     * Returns the entries of each configured rule keyed by their serialized form, so lists compare whatever their order
+     * and maps keep their keys.
+     *
+     * @param array<array-key, array<mixed>> $configured
+     *
+     * @return array<array-key, array<string, mixed>>
+     */
+    private static function sortedEntries(array $configured): array
+    {
+        $sorted = [];
+
+        foreach ($configured as $rule => $entries) {
+            $sorted[$rule] = [];
+
+            foreach ($entries as $key => $entry) {
+                $sorted[$rule][is_string($key) ? $key : serialize($entry)] = $entry;
+            }
+
+            ksort($sorted[$rule]);
+        }
+
+        return $sorted;
     }
 
     /**

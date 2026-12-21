@@ -184,6 +184,24 @@ final class MssqlUpgradeTest extends TestCase
         self::assertSame('[dbo].[x_session].[data]', self::results($after, 'mssql-session')[0]->subject ?? null, 'Prefixed session table.');
     }
 
+    public function testSessionTableOfAnotherDatabaseIsNotResolved(): void
+    {
+        $db = MssqlDatabase::db($this->app);
+        $db->createCommand('CREATE TABLE [tempdb].[dbo].[leap_session] ([id] nvarchar(255) NOT NULL, [data] nvarchar(max))')->execute();
+
+        try {
+            $report = (new Diagnostic($this->app, new Options(sessionTable: 'tempdb.dbo.leap_session')))->run('22.0');
+        } finally {
+            $db->createCommand('DROP TABLE [tempdb].[dbo].[leap_session]')->execute();
+        }
+
+        $sessions = self::results($report, 'mssql-session');
+
+        self::assertCount(1, $sessions, 'One session result.');
+        self::assertSame(Status::Warning, $sessions[0]->status, 'A table of another database is not inspected.');
+        self::assertSame('table not found', $sessions[0]->observed, 'Its object ID would name a table of this database.');
+    }
+
     public function testTablesInNonDefaultSchemas(): void
     {
         $app = MssqlDatabase::application(

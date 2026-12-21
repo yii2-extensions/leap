@@ -67,6 +67,8 @@ final class CallConditionTest extends DetectionRuleTestCase
                 [71, 'leap.changedBehavior', 'Call to leap\\fixture\\conditions\\Probe::notArray(): matched in Yii 2.0.14.', 'Review the call.'],
                 [76, 'leap.changedBehavior', 'Call to leap\\fixture\\conditions\\Probe::closure(): matched in Yii 2.0.14.', 'Review the call.'],
                 [77, 'leap.changedBehavior', 'Call to leap\\fixture\\conditions\\Probe::closure(): matched in Yii 2.0.14.', 'Review the call.'],
+                [103, 'leap.changedBehavior', 'Call to leap\\fixture\\conditions\\Probe::contains(): matched in Yii 2.0.14.', 'Review the call.'],
+                [104, 'leap.changedBehavior', 'Call to leap\\fixture\\conditions\\Probe::contains(): matched in Yii 2.0.14.', 'Review the call.'],
             ],
         );
     }

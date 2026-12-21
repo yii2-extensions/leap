@@ -145,8 +145,8 @@ final class AddForwardedParameterRector extends AbstractRector implements Config
     }
 
     /**
-     * Returns whether `$classMethod` has the parameters of the method before the release that adds the new one, and does
-     * not use the new name.
+     * Returns whether `$classMethod` has the parameters of the method before the release that adds the new one, and uses
+     * the new name neither for one of them nor in its body.
      */
     private function acceptsParameter(ClassMethod $classMethod, ForwardedParameter $forwardedParameter): bool
     {
@@ -155,7 +155,7 @@ final class AddForwardedParameterRector extends AbstractRector implements Config
         }
 
         foreach ($classMethod->params as $param) {
-            if ($param->variadic) {
+            if ($param->variadic || $this->isName($param->var, $forwardedParameter->name)) {
                 return false;
             }
         }

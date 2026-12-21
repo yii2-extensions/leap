@@ -11,6 +11,7 @@ use function explode;
 use function implode;
 use function preg_match;
 use function sprintf;
+use function strtolower;
 use function version_compare;
 
 /**
@@ -90,7 +91,7 @@ final class YiiVersion
                 $matches,
             ) === 1
         ) {
-            return implode('.', array_pad(explode('.', $matches['numbers']), 4, '0')) . ($matches['suffix'] ?? '');
+            return implode('.', array_pad(explode('.', $matches['numbers']), 4, '0')) . strtolower($matches['suffix'] ?? '');
         }
 
         if (preg_match('/^v?(?<numbers>\d+(?:\.\d+){0,2})\.[x*]-dev$/i', $yiiVersion, $matches) === 1) {

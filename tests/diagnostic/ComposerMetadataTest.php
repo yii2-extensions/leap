@@ -7,6 +7,16 @@ namespace yii\leap\tests\diagnostic;
 use PHPUnit\Framework\TestCase;
 use yii\leap\diagnostic\ComposerMetadata;
 
+use function bin2hex;
+use function chmod;
+use function file_put_contents;
+use function is_readable;
+use function mkdir;
+use function random_bytes;
+use function rmdir;
+use function sys_get_temp_dir;
+use function unlink;
+
 /**
  * Unit tests for {@see ComposerMetadata}, on fixture vendor directories.
  */
@@ -36,6 +46,29 @@ final class ComposerMetadataTest extends TestCase
             ComposerMetadata::installed(self::FIXTURES . '/composer2/packages'),
             'Entries without a name and values that are not strings are skipped.',
         );
+    }
+
+    public function testInstalledWithAnUnreadableFileIsNull(): void
+    {
+        $vendor = sys_get_temp_dir() . '/leap-unreadable-' . bin2hex(random_bytes(4));
+        $file = "$vendor/composer/installed.json";
+
+        mkdir("$vendor/composer", 0o777, true);
+        file_put_contents($file, '[]');
+        chmod($file, 0o000);
+
+        try {
+            if (is_readable($file)) {
+                self::markTestSkipped('The platform or the user ignores file modes.');
+            }
+
+            self::assertNull(ComposerMetadata::installed($vendor), 'An unreadable file is no metadata.');
+        } finally {
+            chmod($file, 0o644);
+            unlink($file);
+            rmdir("$vendor/composer");
+            rmdir($vendor);
+        }
     }
 
     public function testInstalledWithoutAValidFileIsNull(): void

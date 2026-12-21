@@ -10,6 +10,7 @@ use yii\leap\rules\condition\ArgumentMatches;
 use yii\leap\rules\condition\ArgumentNotArray;
 use yii\leap\rules\condition\ArgumentStaticClosure;
 use yii\leap\rules\condition\ArrayKey;
+use yii\leap\rules\condition\ComboNotUniqueRewritable;
 use yii\leap\rules\condition\ExactClass;
 use yii\leap\rules\condition\IncompatibleSignature;
 use yii\leap\rules\condition\NotPublic;
@@ -17,8 +18,10 @@ use yii\leap\rules\condition\OnlyThrows;
 use yii\leap\rules\condition\OptionAbsent;
 use yii\leap\rules\condition\OptionArrayCount;
 use yii\leap\rules\condition\OptionConstant;
+use yii\leap\rules\condition\OptionLiteral;
 use yii\leap\rules\condition\OptionValue;
 use yii\leap\rules\condition\OtherOption;
+use yii\leap\rules\condition\OtherOptionEmpty;
 use yii\leap\rules\condition\ParameterNotNamed;
 use yii\leap\rules\condition\ParentInheritsMethod;
 use yii\leap\rules\condition\WithoutParentCall;
@@ -458,7 +461,7 @@ $detections = [
         tip: 'Call parent::init() at the start of the method.',
         conditions: [new WithoutParentCall()],
         set: 'YII_2_0_36',
-        setConditions: [new ParentInheritsMethod('yii\base\Controller')],
+        setConditions: [new ParentInheritsMethod('yii\base\Controller'), new WithoutParentCall(true)],
     ),
     new Detection(
         id: 'V2037-01',
@@ -468,7 +471,7 @@ $detections = [
         release: '2.0.37',
         change: Change::ChangedBehavior,
         message: 'since Yii 2.0.37, the code is the SQLSTATE string of PDO (also for prepare and connect errors from '
-            . 'Yii 2.0.46), so the comparison is always false.',
+            . 'Yii 2.0.46), which never equals an integer in a strict comparison.',
         tip: "Compare with the SQLSTATE string, such as '23000'.",
         declaredBy: 'Exception',
     ),
@@ -548,7 +551,7 @@ $detections = [
             . 'content; earlier releases skipped the check.',
         tip: 'Remove the option to keep skipping the check, or keep it to reject files whose extension and content '
             . 'differ.',
-        conditions: [new OptionValue([true]), new OtherOption('extensions', [], false)],
+        conditions: [new OptionValue([true]), new OtherOptionEmpty('extensions')],
     ),
     new Detection(
         id: 'V2056-C02',
@@ -955,7 +958,7 @@ $detections = [
         tip: 'Move the class into commandMap, keyed by driver name; a class for MSSQL must extend '
             . 'yii\db\mssql\Command on Yii 22.0.',
         set: 'YII_22',
-        setConditions: [new OptionValue(['yii\db\Command'])],
+        setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral()],
     ),
     new Detection(
         id: 'D17, V2014-15',
@@ -997,7 +1000,7 @@ foreach (
         message: "deprecated since Yii 2.0.14.1 and removed in Yii 22.0, which always enables $support.",
         tip: "Remove the option and make the code accept the decoded values that $support returns.",
         set: 'YII_22',
-        setConditions: [new OptionValue([false])],
+        setConditions: [new OptionValue([false]), new OptionLiteral()],
     );
 }
 
@@ -1013,7 +1016,7 @@ $detections = [
         message: 'deprecated since Yii 2.0.14.1 and removed in Yii 22.0, which returns array columns as PHP arrays.',
         tip: 'Remove the option and make the code accept PHP arrays instead of ArrayExpression objects.',
         set: 'YII_22',
-        setConditions: [new OptionValue([false])],
+        setConditions: [new OptionValue([false]), new OptionLiteral()],
     ),
     new Detection(
         id: 'D36, V2014-B09',
@@ -1025,7 +1028,7 @@ $detections = [
         message: 'deprecated since Yii 2.0.10 in favor of message and removed in Yii 22.0.',
         tip: 'Rename the option to message when targetAttribute has several attributes; otherwise remove it.',
         set: 'YII_2_0_14',
-        setConditions: [new ExactClass('yii\validators\UniqueValidator')],
+        setConditions: [new ExactClass('yii\validators\UniqueValidator'), new ComboNotUniqueRewritable()],
     ),
     new Detection(
         id: 'D36, V2014-B09',

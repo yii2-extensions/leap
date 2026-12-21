@@ -66,6 +66,9 @@ final class RegistryTest extends TestCase
             'branch of the 2.0.x line' => ['2.0.x-dev', ['T14', 'T1401', 'T46']],
             'Yii 22.0' => ['22.0', ['T14', 'T1401', 'T46', 'T22']],
             'Yii 22.0 branch' => ['22.0.x-dev', ['T14', 'T1401', 'T46', 'T22']],
+            'Yii 22.0 pre-release' => ['22.0.0-beta1', ['T14', 'T1401', 'T46', 'T22']],
+            'Yii 22.0 development version in uppercase' => ['22.0.0-DEV', ['T14', 'T1401', 'T46', 'T22']],
+            'development version of a release in uppercase' => ['2.0.46-DEV', ['T14', 'T1401']],
         ];
     }
 

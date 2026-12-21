@@ -174,6 +174,8 @@ $pdoDriverConstant = static fn(string $driver, string $constant, string $newCons
  * - `configured`: the configured rules of Rector's version-based PHP set, copied with the PHP version each one is bound
  *   to; the set registers each one only when the PHP version of the analyzed project reaches that version.
  * - `excludedConfigured`: configured rules that the set never registers.
+ * - `excludedEntries`: single entries of the configured rules above that the set never registers, as Rector's
+ *   version-based PHP set lists them, with the PHP version they are bound to.
  *
  * `tests/PhpRuleClassificationTest.php` compares this file with the installed Rector, so a Rector release that adds,
  * removes or changes a PHP rule fails the tests instead of changing the set unreviewed.
@@ -421,8 +423,6 @@ return [
             RenameFunctionRector::class,
             PhpVersion::PHP_72,
             [
-                'jpeg2wbmp' => 'imagecreatefromjpeg',
-                'png2wbmp' => 'imagecreatefrompng',
                 'gmp_random' => 'gmp_random_bits',
                 'read_exif_data' => 'exif_read_data',
             ],
@@ -522,18 +522,6 @@ return [
                 new MethodCallRename('SplObjectStorage', 'contains', 'offsetExists'),
                 new MethodCallRename('SplObjectStorage', 'attach', 'offsetSet'),
                 new MethodCallRename('SplObjectStorage', 'detach', 'offsetUnset'),
-                new MethodCallRename('PDO', 'pgsqlCopyFromArray', 'copyFromArray'),
-                new MethodCallRename('PDO', 'pgsqlCopyFromFile', 'copyFromFile'),
-                new MethodCallRename('PDO', 'pgsqlCopyToArray', 'copyToArray'),
-                new MethodCallRename('PDO', 'pgsqlCopyToFile', 'copyToFile'),
-                new MethodCallRename('PDO', 'pgsqlGetNotify', 'getNotify'),
-                new MethodCallRename('PDO', 'pgsqlGetPid', 'getPid'),
-                new MethodCallRename('PDO', 'pgsqlLOBCreate', 'lobCreate'),
-                new MethodCallRename('PDO', 'pgsqlLOBOpen', 'lobOpen'),
-                new MethodCallRename('PDO', 'pgsqlLOBUnlink', 'lobUnlink'),
-                new MethodCallRename('PDO', 'sqliteCreateAggregate', 'createAggregate'),
-                new MethodCallRename('PDO', 'sqliteCreateCollation', 'createCollation'),
-                new MethodCallRename('PDO', 'sqliteCreateFunction', 'createFunction'),
             ],
         ],
         [
@@ -584,7 +572,6 @@ return [
                 $pdoDriverConstant('Odbc', 'ODBC_SQL_USE_ODBC', 'SQL_USE_ODBC'),
                 $pdoDriverConstant('Pgsql', 'PGSQL_ATTR_DISABLE_PREPARES', 'ATTR_DISABLE_PREPARES'),
                 $pdoDriverConstant('Sqlite', 'SQLITE_ATTR_EXTENDED_RESULT_CODES', 'ATTR_EXTENDED_RESULT_CODES'),
-                $pdoDriverConstant('Sqlite', 'SQLITE_ATTR_OPEN_FLAGS', 'OPEN_FLAGS'),
                 $pdoDriverConstant('Sqlite', 'SQLITE_ATTR_READONLY_STATEMENT', 'ATTR_READONLY_STATEMENT'),
                 $pdoDriverConstant('Sqlite', 'SQLITE_DETERMINISTIC', 'DETERMINISTIC'),
                 $pdoDriverConstant('Sqlite', 'SQLITE_OPEN_READONLY', 'OPEN_READONLY'),
@@ -631,6 +618,42 @@ return [
             RemoveFuncCallArgRector::class,
             PhpVersion::PHP_86,
             'Only in the deprecated per-version php86.php, which registers it without a PHP version bound.',
+        ],
+    ],
+    'excludedEntries' => [
+        [
+            RenameFunctionRector::class,
+            PhpVersion::PHP_72,
+            [
+                'jpeg2wbmp' => 'imagecreatefromjpeg',
+                'png2wbmp' => 'imagecreatefrompng',
+            ],
+            'Not aliases: the removed functions convert a file with five arguments, the new ones load it with one.',
+        ],
+        [
+            RenameMethodRector::class,
+            PhpVersion::PHP_85,
+            [
+                new MethodCallRename('PDO', 'pgsqlCopyFromArray', 'copyFromArray'),
+                new MethodCallRename('PDO', 'pgsqlCopyFromFile', 'copyFromFile'),
+                new MethodCallRename('PDO', 'pgsqlCopyToArray', 'copyToArray'),
+                new MethodCallRename('PDO', 'pgsqlCopyToFile', 'copyToFile'),
+                new MethodCallRename('PDO', 'pgsqlGetNotify', 'getNotify'),
+                new MethodCallRename('PDO', 'pgsqlGetPid', 'getPid'),
+                new MethodCallRename('PDO', 'pgsqlLOBCreate', 'lobCreate'),
+                new MethodCallRename('PDO', 'pgsqlLOBOpen', 'lobOpen'),
+                new MethodCallRename('PDO', 'pgsqlLOBUnlink', 'lobUnlink'),
+                new MethodCallRename('PDO', 'sqliteCreateAggregate', 'createAggregate'),
+                new MethodCallRename('PDO', 'sqliteCreateCollation', 'createCollation'),
+                new MethodCallRename('PDO', 'sqliteCreateFunction', 'createFunction'),
+            ],
+            'Only the Pdo\\Pgsql and Pdo\\Sqlite subclasses declare the new methods; new PDO() returns a plain PDO.',
+        ],
+        [
+            RenameClassConstFetchRector::class,
+            PhpVersion::PHP_85,
+            [$pdoDriverConstant('Sqlite', 'SQLITE_ATTR_OPEN_FLAGS', 'OPEN_FLAGS')],
+            'The target constant does not exist: PHP declares Pdo\\Sqlite::ATTR_OPEN_FLAGS.',
         ],
     ],
 ];

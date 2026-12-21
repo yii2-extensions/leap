@@ -11,7 +11,8 @@ use PHPStan\Analyser\Scope;
 use function count;
 
 /**
- * Matches configurations that set the detected option to a constant array with at least the given number of items.
+ * Matches configurations that set the detected option to a constant array with at least the given number of required
+ * items.
  */
 final readonly class OptionArrayCount implements OptionCondition
 {
@@ -33,7 +34,7 @@ final readonly class OptionArrayCount implements OptionCondition
         }
 
         foreach ($arrays as $array) {
-            if (count($array->getValueTypes()) < $this->minimum) {
+            if (count($array->getValueTypes()) - count($array->getOptionalKeys()) < $this->minimum) {
                 return false;
             }
         }

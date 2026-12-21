@@ -23,6 +23,32 @@ use function array_values;
  */
 final class RbacPlanTest extends TestCase
 {
+    public function testChildKeyLosesItsActionsBeforeParentKeyGainsCascades(): void
+    {
+        $foreignKeys = self::migratedForeignKeys();
+        $foreignKeys[1] = self::foreignKey('dbo', 'FK_parent', 'auth_item_child', 'parent', 'auth_item', 'NO_ACTION', 'NO_ACTION');
+        $foreignKeys[2] = self::foreignKey('dbo', 'FK_child', 'auth_item_child', 'child', 'auth_item', 'CASCADE', 'CASCADE');
+
+        $plan = RbacPlan::for(self::names(''), self::tables('dbo', ''), array_values($foreignKeys), []);
+
+        self::assertSame(
+            [
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_child]',
+                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_child] FOREIGN KEY ([child]) '
+                . 'REFERENCES [dbo].[auth_item] ([name])',
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_parent]',
+                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_parent] FOREIGN KEY ([parent]) '
+                . 'REFERENCES [dbo].[auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
+            ],
+            array_map(static fn(Statement $statement): string => $statement->sql, $plan->statements()),
+            'Order: the key without actions first.',
+        );
+        self::assertSame(
+            '[dbo].[auth_item_child].[parent]',
+            ListItem::at($plan->findings, 1)->subject,
+            'Findings keep the order of the Yii 22.0 schema.',
+        );
+    }
     public function testDisabledKeyIsCheckedAgain(): void
     {
         $foreignKeys = self::migratedForeignKeys();
@@ -38,6 +64,42 @@ final class RbacPlanTest extends TestCase
         );
     }
 
+    public function testDuplicateKeysAreRecreatedOnce(): void
+    {
+        $foreignKeys = [
+            self::foreignKey('dbo', 'FK_copy', 'auth_item_child', 'parent', 'auth_item', 'NO_ACTION', 'NO_ACTION'),
+            ...self::migratedForeignKeys(),
+        ];
+        $foreignKeys[2] = self::foreignKey('dbo', 'FK_parent', 'auth_item_child', 'parent', 'auth_item', 'CASCADE', 'NO_ACTION');
+
+        $plan = RbacPlan::for(self::names(''), self::tables('dbo', ''), array_values($foreignKeys), []);
+
+        self::assertSame(
+            [
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_copy]',
+                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_copy] FOREIGN KEY ([parent]) '
+                . 'REFERENCES [dbo].[auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_parent]',
+            ],
+            array_map(static fn(Statement $statement): string => $statement->sql, $plan->statements()),
+            'Only the first wrong key is recreated.',
+        );
+
+        $satisfiedLater = [
+            self::foreignKey('dbo', 'FK_copy', 'auth_item_child', 'parent', 'auth_item', 'CASCADE', 'NO_ACTION'),
+            ...self::migratedForeignKeys(),
+        ];
+
+        self::assertSame(
+            ['ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_copy]'],
+            array_map(
+                static fn(Statement $statement): string => $statement->sql,
+                RbacPlan::for(self::names(''), self::tables('dbo', ''), $satisfiedLater, [])->statements(),
+            ),
+            'A later key with the required actions also counts.',
+        );
+    }
+
     public function testEveryDuplicateKeyIsChecked(): void
     {
         $foreignKeys = self::migratedForeignKeys();
@@ -49,6 +111,11 @@ final class RbacPlanTest extends TestCase
             [RbacIssue::Ok, RbacIssue::Ok, RbacIssue::WrongActions, RbacIssue::Ok, RbacIssue::Ok],
             array_map(static fn(RbacFinding $finding): RbacIssue => $finding->issue, $plan->findings),
             'Both keys on the parent column are findings.',
+        );
+        self::assertEquals(
+            [new Statement('ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_parent_copy]')],
+            $plan->statements(),
+            'A second cascading key would be a second cascade path.',
         );
     }
     public function testLegacySchemaGetsTheStatementsOfYii22(): void
@@ -101,6 +168,7 @@ final class RbacPlanTest extends TestCase
                 new Statement('DROP TRIGGER [rbac].[TRIGGER_DELETE_APP_AUTH_ITEM_CHILD]'),
                 new Statement('DROP TRIGGER [rbac].[trigger_update_app_auth_item_child]'),
                 new Statement('DROP TRIGGER [rbac].[trigger_app_auth_item_child]'),
+                new Statement('ALTER TABLE [rbac].[app_auth_item_child] WITH CHECK CHECK CONSTRAINT [FK_child]'),
                 new Statement('ALTER TABLE [rbac].[app_auth_item] DROP CONSTRAINT [FK_rule]'),
                 new Statement(
                     'ALTER TABLE [rbac].[app_auth_item] ADD CONSTRAINT [FK_rule] FOREIGN KEY ([rule_name]) '
@@ -111,7 +179,6 @@ final class RbacPlanTest extends TestCase
                     'ALTER TABLE [rbac].[app_auth_item_child] ADD CONSTRAINT [FK_parent] FOREIGN KEY ([parent]) '
                     . 'REFERENCES [rbac].[app_auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
                 ),
-                new Statement('ALTER TABLE [rbac].[app_auth_item_child] WITH CHECK CHECK CONSTRAINT [FK_child]'),
                 new Statement('ALTER TABLE [rbac].[app_auth_assignment] DROP CONSTRAINT [FK_item]'),
                 new Statement(
                     'ALTER TABLE [rbac].[app_auth_assignment] ADD CONSTRAINT [FK_item] FOREIGN KEY ([item_name]) '
@@ -119,7 +186,7 @@ final class RbacPlanTest extends TestCase
                 ),
             ],
             $plan->statements(),
-            'Triggers first, then each key in order.',
+            'Triggers first, then the key without actions, then the others.',
         );
     }
 

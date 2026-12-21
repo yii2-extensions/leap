@@ -23,6 +23,7 @@ use Rector\RuleDoc\Contract\DocumentedRuleInterface;
 use Rector\RuleDoc\RuleDefinition;
 
 use function assert;
+use function count;
 use function property_exists;
 
 /**
@@ -147,6 +148,40 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
     }
 
     /**
+     * Returns `$type` with `InvalidParamException` replaced, or removed when `InvalidArgumentException` is already a
+     * member, or `null` when no member names `InvalidParamException`. An intersection left with one class, which is
+     * then `InvalidArgumentException`, becomes that class.
+     */
+    private function renameIntersection(IntersectionType $type): IntersectionType|Name|null
+    {
+        $hasInvalidArgumentException = $this->nodeNameResolver->isName($type->types, self::INVALID_ARGUMENT_EXCEPTION);
+        $members = [];
+        $changed = false;
+
+        foreach ($type->types as $member) {
+            if (!$this->isName($member, self::INVALID_PARAM_EXCEPTION)) {
+                $members[] = $member;
+
+                continue;
+            }
+
+            $changed = true;
+
+            if (!$hasInvalidArgumentException) {
+                $members[] = new FullyQualified(self::INVALID_ARGUMENT_EXCEPTION);
+            }
+        }
+
+        if (!$changed) {
+            return null;
+        }
+
+        return count($members) === 1
+            ? new FullyQualified(self::INVALID_ARGUMENT_EXCEPTION)
+            : new IntersectionType($members);
+    }
+
+    /**
      * Returns `$type` with `InvalidParamException` replaced, or `null` when it does not name the class.
      */
     private function renameType(ComplexType|Identifier|Name|null $type): ComplexType|Name|null
@@ -163,13 +198,36 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
             return $innerType instanceof Name ? new NullableType($innerType) : null;
         }
 
+        if ($type instanceof IntersectionType) {
+            return $this->renameIntersection($type);
+        }
+
         if (!$type instanceof UnionType) {
             return null;
         }
 
-        $types = $this->renameTypeList($type->types);
+        $members = [];
+        $changed = false;
 
-        return $types === null ? null : new UnionType($types);
+        foreach ($type->types as $member) {
+            $intersection = $member instanceof IntersectionType ? $this->renameIntersection($member) : null;
+
+            // An intersection reduced to one class would need a check against the other members of the union.
+            if ($intersection instanceof IntersectionType) {
+                $member = $intersection;
+                $changed = true;
+            }
+
+            $members[] = $member;
+        }
+
+        $types = $this->renameTypeList($members);
+
+        if ($types === null) {
+            return $changed ? new UnionType($members) : null;
+        }
+
+        return new UnionType($types);
     }
 
     /**

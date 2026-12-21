@@ -66,7 +66,8 @@ final readonly class SessionPlan
         foreach ($columns as $column) {
             $names[] = strtolower($column->name);
 
-            if (strtolower($column->name) === self::COLUMN) {
+            // The exact name wins over a case variant, which a case-sensitive database keeps as another column.
+            if ($column->name === self::COLUMN || ($data?->name !== self::COLUMN && strtolower($column->name) === self::COLUMN)) {
                 $data = $column;
             }
         }

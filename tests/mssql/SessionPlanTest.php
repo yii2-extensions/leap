@@ -30,6 +30,26 @@ final class SessionPlanTest extends TestCase
         );
     }
 
+    public function testExactColumnNameWinsOverCaseVariants(): void
+    {
+        $text = new Column('data', 'nvarchar', -1, true);
+        $binary = new Column('DATA', 'varbinary', -1, true);
+
+        foreach ([[$text, $binary], [$binary, $text]] as $columns) {
+            $plan = SessionPlan::for('session', new TableName('dbo', 'session'), $columns);
+
+            self::assertSame(SessionState::ConvertText, $plan->state, 'The column named data is the payload column.');
+        }
+
+        $variants = SessionPlan::for(
+            'session',
+            new TableName('dbo', 'session'),
+            [new Column('Data', 'nvarchar', -1, true), new Column('DATA', 'varbinary', -1, true)],
+        );
+
+        self::assertSame(SessionState::Binary, $variants->state, 'Without an exact name, the last variant counts.');
+    }
+
     public function testImageColumnIsAlteredInPlace(): void
     {
         $plan = SessionPlan::for('session', new TableName('dbo', 'session'), [new Column('data', 'IMAGE', 16, true)]);

@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name\FullyQualified;
+use PHPStan\Type\TypeCombinator;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -74,6 +75,7 @@ final class UserGetAuthManagerRector extends AbstractRector implements Documente
 
         if (
             in_array(self::USER, $type->getObjectClassNames(), true)
+            || TypeCombinator::containsNull($type)
             || !DeclaringClass::ofRemovedMethod($type, 'getAuthManager', self::USER)
         ) {
             return null;

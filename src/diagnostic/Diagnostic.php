@@ -95,9 +95,9 @@ final readonly class Diagnostic
             PhpCheck::platform($root['platform'] ?? null, $root !== null, $target),
             YiiCheck::run($current, $target),
             ...$this->databases($connections, $target),
-            $this->session($target),
-            ...$this->rbac($target),
-            ...$this->charsets($connections, $target),
+            $this->guardedSession($target),
+            ...$this->guarded('mssql-rbac', $this->options->authManager, fn(): array => $this->rbac($target)),
+            ...$this->guarded('mysql-charset', 'tables', fn(): array => $this->charsets($connections, $target)),
         ];
 
         if ($packages === null) {
@@ -383,6 +383,18 @@ final readonly class Diagnostic
         return $definitions;
     }
 
+    private static function failure(string $check, string $subject, Exception $e): Result
+    {
+        return new Result(
+            $check,
+            $subject,
+            Status::Fail,
+            sprintf('check failed (%s, code %s)', $e::class, $e->getCode()),
+            'a reachable database and a resolvable component',
+            'fix the connection or the component configuration and run the diagnostic again.',
+        );
+    }
+
     /**
      * Returns the key prefix and directory levels of the `FileCache` components, read from their definitions with the
      * class defaults, without instantiating them.
@@ -451,6 +463,37 @@ final readonly class Diagnostic
         }
 
         return $tables;
+    }
+
+    /**
+     * Returns the results of `$run`, or one failure of the check `$check` when a connection, a component or a catalog
+     * query fails, so the report keeps the results of the other checks.
+     *
+     * The failure names the exception class and code only: messages can hold connection details.
+     *
+     * @param Closure(): list<Result> $run
+     *
+     * @return list<Result>
+     */
+    private function guarded(string $check, string $subject, Closure $run): array
+    {
+        try {
+            return $run();
+        } catch (Exception $e) {
+            return [self::failure($check, $subject, $e)];
+        }
+    }
+
+    /**
+     * Returns the session result, or its failure as {@see guarded()} reports one.
+     */
+    private function guardedSession(string $target): Result
+    {
+        try {
+            return $this->session($target);
+        } catch (Exception $e) {
+            return self::failure('mssql-session', $this->options->session, $e);
+        }
     }
 
     /**

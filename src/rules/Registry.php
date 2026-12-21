@@ -59,7 +59,7 @@ final readonly class Registry
         array|null $detections = null,
         string|null $currentYii = null,
     ) {
-        YiiVersion::normalize($targetYii);
+        $reachesYii22 = YiiVersion::isYii22(YiiVersion::normalize($targetYii));
 
         if ($currentYii !== null) {
             YiiVersion::normalize($currentYii);
@@ -67,7 +67,10 @@ final readonly class Registry
 
         $this->detections = array_filter(
             $detections ?? self::load(),
-            static fn(Detection $detection): bool => YiiVersion::covers($detection->release, $targetYii)
+            static fn(Detection $detection): bool => (
+                YiiVersion::covers($detection->release, $targetYii)
+                || $reachesYii22
+            )
                 && (
                     $currentYii === null
                     || !$detection->change->appliesOnce()

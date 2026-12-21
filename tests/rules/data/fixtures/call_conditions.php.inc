@@ -86,3 +86,22 @@ final class Calls
         $probe->missing();
     }
 }
+
+final class ArrayShapeCalls
+{
+    /**
+     * @param array{0?: 'a.b.c'} $optional
+     * @param array{0: 'a.b.c'|'a.b'} $alternatives
+     * @param array{0?: 'x', 1: 'a.b.c'} $requiredBesideOptional
+     * @param array{0: 'a.b.c'|'x.y.z'} $deepAlternatives
+     * @param array{0: 'a.b.c'|int} $stringOrInt
+     */
+    public function run(Probe $probe, $optional, $alternatives, $requiredBesideOptional, $deepAlternatives, $stringOrInt): void
+    {
+        $probe->contains(null, $optional);
+        $probe->contains(null, $alternatives);
+        $probe->contains(null, $requiredBesideOptional);
+        $probe->contains(null, $deepAlternatives);
+        $probe->contains(null, $stringOrInt);
+    }
+}

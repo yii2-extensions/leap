@@ -8,6 +8,7 @@ use function count;
 use function json_encode;
 use function sprintf;
 
+use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -71,7 +72,11 @@ final readonly class Report
                 'counts' => $this->counts(),
                 'results' => $results,
             ],
-            JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            JSON_INVALID_UTF8_SUBSTITUTE
+            | JSON_PRETTY_PRINT
+            | JSON_THROW_ON_ERROR
+            | JSON_UNESCAPED_SLASHES
+            | JSON_UNESCAPED_UNICODE,
         );
     }
 

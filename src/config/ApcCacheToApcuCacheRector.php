@@ -111,7 +111,7 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
     }
 
     /**
-     * Removes a `useApcu` item that is provably `true` from `$array`.
+     * Removes a `useApcu` item that is provably `true` and has no side effect from `$array`.
      *
      * @return bool Whether the item was removed.
      */
@@ -119,7 +119,7 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
     {
         $useApcu = $this->configArray->item($array, 'useApcu');
 
-        if ($useApcu === null || !$this->getType($useApcu->value)->isTrue()->yes()) {
+        if ($useApcu === null || SideEffect::in($useApcu->value) || !$this->getType($useApcu->value)->isTrue()->yes()) {
             return false;
         }
 

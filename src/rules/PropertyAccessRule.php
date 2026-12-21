@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace yii\leap\rules;
 
 use PhpParser\Node;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
@@ -66,15 +67,30 @@ final class PropertyAccessRule extends DetectionRule implements Rule
     }
 
     /**
-     * Returns whether `$fetch` is the target of an assignment, directly or through array element access.
+     * Returns whether `$fetch` is the target of an assignment, directly, through array element access or as an item
+     * of a destructuring assignment.
      */
     private function isAssigned(Expr $fetch): bool
     {
         $target = $fetch;
         $parent = ParentLinks::of($target);
 
-        while ($parent instanceof ArrayDimFetch && $parent->var === $target) {
-            $target = $parent;
+        while (true) {
+            if ($parent instanceof ArrayDimFetch && $parent->var === $target) {
+                $target = $parent;
+            } elseif ($parent instanceof ArrayItem && $parent->value === $target) {
+                $list = ParentLinks::of($parent);
+
+                // An array item belongs to an array or `list()` expression.
+                if (!$list instanceof Expr) {
+                    return false;
+                }
+
+                $target = $list;
+            } else {
+                break;
+            }
+
             $parent = ParentLinks::of($target);
         }
 

@@ -11,7 +11,8 @@ use function count;
 
 /**
  * Matches method declarations that a parent method with a native return type and a minimum number of parameters
- * makes incompatible: the declaration lacks a return type or has fewer parameters.
+ * makes incompatible: the declaration lacks a return type, or has fewer parameters and no variadic one to receive
+ * the rest.
  */
 final readonly class IncompatibleSignature implements DeclarationCondition
 {
@@ -22,6 +23,9 @@ final readonly class IncompatibleSignature implements DeclarationCondition
 
     public function matches(ClassMethod $method, ClassReflection $class): bool
     {
-        return $method->returnType === null || count($method->params) < $this->parameters;
+        $lastParameter = $method->params[count($method->params) - 1] ?? null;
+
+        return $method->returnType === null
+            || (count($method->params) < $this->parameters && $lastParameter?->variadic !== true);
     }
 }

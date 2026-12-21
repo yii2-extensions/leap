@@ -53,6 +53,13 @@ final class ReportTest extends TestCase
         );
     }
 
+    public function testJsonSubstitutesInvalidUtf8(): void
+    {
+        $json = (new Report('22.0', '2.0.56', [Result::skipped('alias-npm', "/srv/app\xE9/node_modules", 'none')]))->json();
+
+        self::assertStringContainsString("/srv/app\u{FFFD}/node_modules", $json, 'Invalid bytes become U+FFFD.');
+    }
+
     public function testLinesEndWithTheSummary(): void
     {
         $report = new Report(

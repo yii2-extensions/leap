@@ -6,7 +6,9 @@ namespace yii\leap\mssql;
 
 use yii\leap\db\Statement;
 
+use function array_filter;
 use function in_array;
+use function str_starts_with;
 use function strtolower;
 
 /**
@@ -20,7 +22,8 @@ use function strtolower;
  * emulated the cascades with `INSTEAD OF` triggers, whose `NOCHECK`/`CHECK CONSTRAINT` pair leaves the `child` key not
  * trusted.
  *
- * A foreign key with other actions is dropped and recreated under its own name; a missing one is added without a name,
+ * A foreign key with other actions is dropped and recreated under its own name, or only dropped when another key of
+ * the same columns already has the required actions; a missing one is added without a name,
  * so SQL Server generates one as for a fresh install; a disabled or not trusted one is checked again with
  * `WITH CHECK CHECK CONSTRAINT`. The legacy triggers are recognized by the names the Yii 2.0.x migrations give them; any
  * other `INSTEAD OF` trigger on the item table is reported and kept.
@@ -105,19 +108,30 @@ final readonly class RbacPlan
     }
 
     /**
-     * Returns the statements of every finding, in order: triggers are dropped before the foreign keys change.
+     * Returns the statements of every finding, in the order of the findings, except that the foreign keys that must
+     * have an action come last.
+     *
+     * Triggers are dropped before the foreign keys change, and a key gains its cascades only after the key that must
+     * lose its actions has lost them, because SQL Server rejects a second cascade path between two tables (error
+     * 1785).
      *
      * @return list<Statement>
      */
     public function statements(): array
     {
-        $statements = [];
+        $noAction = ForeignKey::actions('NO_ACTION', 'NO_ACTION');
+        $first = [];
+        $last = [];
 
         foreach ($this->findings as $finding) {
-            $statements = [...$statements, ...$finding->statements];
+            if (str_starts_with($finding->required, 'ON DELETE') && !str_starts_with($finding->required, $noAction)) {
+                $last = [...$last, ...$finding->statements];
+            } else {
+                $first = [...$first, ...$finding->statements];
+            }
         }
 
-        return $statements;
+        return [...$first, ...$last];
     }
 
     /**
@@ -165,32 +179,47 @@ final readonly class RbacPlan
         $subject = $table->quoted() . '.' . Identifier::quote($column);
         $required = ForeignKey::actions($onDelete, $onUpdate) . ', trusted';
         $findings = [];
+        $links = array_filter(
+            $foreignKeys,
+            static fn(ForeignKey $foreignKey): bool => $foreignKey->links(
+                $table,
+                $column,
+                $referencedTable,
+                $referencedColumn,
+            ),
+        );
+        // One key with the required actions is enough: a second one with cascades is a second cascade path.
+        $satisfied = false;
 
-        foreach ($foreignKeys as $foreignKey) {
-            if (!$foreignKey->links($table, $column, $referencedTable, $referencedColumn)) {
-                continue;
-            }
+        foreach ($links as $foreignKey) {
+            $satisfied = $satisfied || ($foreignKey->onDelete === $onDelete && $foreignKey->onUpdate === $onUpdate);
+        }
 
+        foreach ($links as $foreignKey) {
             $constraint = Identifier::quote($foreignKey->name);
 
             if ($foreignKey->onDelete !== $onDelete || $foreignKey->onUpdate !== $onUpdate) {
+                $statements = [new Statement("ALTER TABLE {$table->quoted()} DROP CONSTRAINT $constraint")];
+
+                if (!$satisfied) {
+                    $statements[] = self::addStatement(
+                        $table,
+                        $column,
+                        $referencedTable,
+                        $referencedColumn,
+                        $onDelete,
+                        $onUpdate,
+                        $foreignKey->name,
+                    );
+                    $satisfied = true;
+                }
+
                 $findings[] = new RbacFinding(
                     RbacIssue::WrongActions,
                     $subject,
                     $foreignKey->describe(),
                     $required,
-                    [
-                        new Statement("ALTER TABLE {$table->quoted()} DROP CONSTRAINT $constraint"),
-                        self::addStatement(
-                            $table,
-                            $column,
-                            $referencedTable,
-                            $referencedColumn,
-                            $onDelete,
-                            $onUpdate,
-                            $foreignKey->name,
-                        ),
-                    ],
+                    $statements,
                 );
             } elseif (!$foreignKey->trusted || !$foreignKey->enabled) {
                 $findings[] = new RbacFinding(
