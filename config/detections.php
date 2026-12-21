@@ -28,6 +28,9 @@ use yii\leap\rules\condition\WithoutParentCall;
 use yii\leap\rules\Context;
 use yii\leap\rules\Detection;
 
+use function strrpos;
+use function substr;
+
 /*
  * Registry of the upgrade changes that the PHPStan rules of `extension.neon` report, read by
  * `yii\leap\rules\Registry`.
@@ -789,7 +792,9 @@ foreach (
             change: Change::ChangedSignature,
             message: 'incompatible with the native signature that Yii 22.0 declares in the RBAC migration.',
             tip: "Declare it as $signature; the signature is also valid on Yii 2.0.x.",
-            conditions: [new IncompatibleSignature($parameters)],
+            conditions: [
+                new IncompatibleSignature($parameters, substr($signature, (int) strrpos($signature, ': ') + 2)),
+            ],
         );
     }
 }
@@ -831,7 +836,9 @@ foreach (
             change: Change::ChangedSignature,
             message: 'incompatible with the native return type that Yii 22.0 declares on this method.',
             tip: "Declare it as $signature; the return type is also valid on Yii 2.0.x.",
-            conditions: [new IncompatibleSignature($parameters)],
+            conditions: [
+                new IncompatibleSignature($parameters, substr($signature, (int) strrpos($signature, ': ') + 2)),
+            ],
         );
     }
 }

@@ -305,3 +305,138 @@ final class EmptyParametersMigration extends \m140506_102106_rbac_init
     }
 }
 
+final class AppDbManager extends \yii\rbac\DbManager {}
+
+final class MixedOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): mixed
+    {
+        return false;
+    }
+
+    protected function getAuthManager(): object
+    {
+        return parent::getAuthManager();
+    }
+}
+
+final class NullableOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): ?bool
+    {
+        return false;
+    }
+
+    protected function getAuthManager(): ?\yii\rbac\DbManager
+    {
+        return null;
+    }
+}
+
+final class UnionOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): bool|int
+    {
+        return false;
+    }
+
+    protected function getAuthManager(): AppDbManager|string
+    {
+        return '';
+    }
+}
+
+final class CompatibleOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): false
+    {
+        return false;
+    }
+
+    protected function getAuthManager(): AppDbManager
+    {
+        return new AppDbManager();
+    }
+}
+
+final class NeverOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): never
+    {
+        throw new \LogicException();
+    }
+
+    protected function getAuthManager(): static
+    {
+        return $this;
+    }
+}
+
+final class TypedSessionIterator extends \yii\web\SessionIterator
+{
+    public function key(): void {}
+
+    public function rewind(): int
+    {
+        return 0;
+    }
+}
+
+final class CompatibleSessionIterator extends \yii\web\SessionIterator
+{
+    public function key(): ?string
+    {
+        return null;
+    }
+
+    public function rewind(): void {}
+}
+
+final class TypedSessionHandler extends \yii\web\SessionHandler
+{
+    public function gc($max_lifetime): bool
+    {
+        return false;
+    }
+}
+
+final class IntSessionHandler extends \yii\web\SessionHandler
+{
+    public function gc($max_lifetime): int
+    {
+        return 0;
+    }
+}
+
+final class TrueSessionHandler extends \yii\web\SessionHandler
+{
+    public function gc($max_lifetime): true
+    {
+        return true;
+    }
+}
+
+final class TrueOracleMigration extends \m140506_102106_rbac_init
+{
+    protected function isOracle(): true
+    {
+        return true;
+    }
+}
+
+final class NullableSessionIterator extends \yii\web\SessionIterator
+{
+    public function current(): ?int
+    {
+        return null;
+    }
+}
+
+final class NullableStringSessionIterator extends \yii\web\SessionIterator
+{
+    public function current(): ?string
+    {
+        return null;
+    }
+}
+

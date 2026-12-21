@@ -15,8 +15,10 @@ use yii\leap\mssql\TableName;
 use yii\leap\mssql\Trigger;
 use yii\leap\tests\support\ListItem;
 
+use function array_filter;
 use function array_map;
 use function array_values;
+use function str_contains;
 
 /**
  * Unit tests for the decisions and statements of {@see RbacPlan}.
@@ -83,6 +85,30 @@ final class RbacPlanTest extends TestCase
             ],
             array_map(static fn(Statement $statement): string => $statement->sql, $plan->statements()),
             'Every wrong key is dropped before the last one is recreated.',
+        );
+
+        $lastWrongInDelete = [
+            self::foreignKey('dbo', 'FK_first', 'auth_item_child', 'parent', 'auth_item', 'CASCADE', 'NO_ACTION'),
+            self::foreignKey('dbo', 'FK_last', 'auth_item_child', 'parent', 'auth_item', 'NO_ACTION', 'CASCADE'),
+        ];
+
+        self::assertSame(
+            [
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_first]',
+                'ALTER TABLE [dbo].[auth_item_child] DROP CONSTRAINT [FK_last]',
+                'ALTER TABLE [dbo].[auth_item_child] ADD CONSTRAINT [FK_last] FOREIGN KEY ([parent]) '
+                . 'REFERENCES [dbo].[auth_item] ([name]) ON DELETE CASCADE ON UPDATE CASCADE',
+            ],
+            array_values(
+                array_filter(
+                    array_map(
+                        static fn(Statement $statement): string => $statement->sql,
+                        RbacPlan::for(self::names(''), self::tables('dbo', ''), $lastWrongInDelete, [])->statements(),
+                    ),
+                    static fn(string $sql): bool => str_contains($sql, '[FK_'),
+                ),
+            ),
+            'A key with one wrong action is recreated last, whichever action differs.',
         );
 
         $satisfiedLater = [
