@@ -2,7 +2,8 @@
 <phpunit
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-  bootstrap="./vendor/autoload.php"
+  beStrictAboutOutputDuringTests="true"
+  bootstrap="./tests/bootstrap.php"
   cacheDirectory="./runtime/.phpunit.cache"
   colors="true"
   executionOrder="depends,defects"
@@ -10,14 +11,25 @@
   failOnWarning="true"
   stopOnFailure="false"
 >
+  <php>
+    <ini name="memory_limit" value="512M"/>
+  </php>
+
+  <groups>
+    <exclude>
+      <group>mssql</group>
+    </exclude>
+  </groups>
+
   <testsuites>
-    <testsuite name="Package-Name">
+    <testsuite name="Leap">
       <directory>tests</directory>
     </testsuite>
   </testsuites>
 
   <source>
     <include>
+      <directory suffix=".php">./config</directory>
       <directory suffix=".php">./src</directory>
     </include>
   </source>

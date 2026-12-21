@@ -1,0 +1,33 @@
+parameters:
+    leap:
+        targetYii: '2.0.56'
+        currentYii: null
+        componentClasses: []
+
+parametersSchema:
+    leap: structure(
+        [
+            targetYii: string(),
+            currentYii: schema(string(), nullable()),
+            componentClasses: arrayOf(string(), string()),
+        ]
+    )
+
+services:
+    -
+        class: yii\leap\rules\ParentLinks
+        tags: [phpstan.parser.richParserNodeVisitor]
+    -
+        class: yii\leap\rules\Registry
+        arguments:
+            targetYii: %leap.targetYii%
+            componentClasses: %leap.componentClasses%
+            currentYii: %leap.currentYii%
+
+rules:
+    - yii\leap\rules\ClassReferenceRule
+    - yii\leap\rules\ConfigurationRule
+    - yii\leap\rules\MemberDeclarationRule
+    - yii\leap\rules\MethodCallRule
+    - yii\leap\rules\PropertyAccessRule
+    - yii\leap\rules\StringLiteralRule

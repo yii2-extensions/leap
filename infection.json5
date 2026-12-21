@@ -11,9 +11,10 @@
     minCoveredMsi: 100,
     minMsi: 100,
     source: {
-        directories: ["src"],
+        directories: ["config", "src"],
     },
     staticAnalysisToolOptions: "--memory-limit=-1",
     testFrameworkExtraArgs: "-d memory_limit=-1",
     threads: "max",
+    timeout: 120,
 }
