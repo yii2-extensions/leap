@@ -86,13 +86,22 @@ final readonly class Diagnostic
     public function run(string $target): Report
     {
         $current = $this->currentVersion;
-        $componentFailure = [];
+        $connections = [];
+        $connectionFailures = [];
 
-        try {
-            $connections = $this->components(Connection::class);
-        } catch (Exception $e) {
-            $connections = [];
-            $componentFailure = [self::failure('database', 'components', $e)];
+        // A connection that cannot be created fails alone: the other connections are still checked.
+        foreach (array_keys($this->definitions(Connection::class)) as $id) {
+            try {
+                $connection = $this->app->get($id);
+            } catch (Exception $e) {
+                $connectionFailures[] = self::failure('database', $id, $e);
+
+                continue;
+            }
+
+            if ($connection instanceof Connection) {
+                $connections[$id] = $connection;
+            }
         }
 
         $root = ComposerMetadata::root($this->app->getVendorPath());
@@ -102,7 +111,7 @@ final readonly class Diagnostic
             PhpCheck::run(PHP_VERSION, $target),
             PhpCheck::platform($root['platform'] ?? null, $root !== null, $target),
             YiiCheck::run($current, $target),
-            ...$componentFailure,
+            ...$connectionFailures,
             ...$this->databases($connections, $target),
             $this->guardedSession($target),
             ...$this->guarded('mssql-rbac', $this->options->authManager, fn(): array => $this->rbac($target)),

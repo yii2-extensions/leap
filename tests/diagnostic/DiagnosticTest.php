@@ -240,24 +240,35 @@ final class DiagnosticTest extends TestCase
     public function testConnectionComponentFailureStaysInTheReport(): void
     {
         $app = YiiApplication::create(
-            ['components' => ['broken' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'secretOption' => 1]]],
+            [
+                'components' => [
+                    'broken' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'secretOption' => 1],
+                    'other' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:'],
+                ],
+            ],
         );
 
         $report = (new Diagnostic($app))->run('22.0');
+        $databases = self::results($report, 'database');
 
         self::assertEquals(
             new Result(
                 'database',
-                'components',
+                'broken',
                 Status::Fail,
                 'check failed (yii\\base\\UnknownPropertyException, code 0)',
                 'a reachable database and a resolvable component',
                 'fix the connection or the component configuration and run the diagnostic again.',
             ),
-            self::first($report, 'database'),
-            'The failed resolution is a database failure.',
+            ListItem::at($databases, 0),
+            'The failed component is reported by its ID.',
         );
-        self::assertSame(3, array_search(self::first($report, 'database'), $report->results, true), 'After the Yii check.');
+        self::assertSame(
+            ['broken' => Status::Fail, 'db' => Status::Pass, 'other' => Status::Pass],
+            self::statuses($databases),
+            'The other connections are still checked, before and after the failed one.',
+        );
+        self::assertSame(3, array_search(ListItem::at($databases, 0), $report->results, true), 'After the Yii check.');
         self::assertSame('php', ListItem::at($report->results, 0)->check, 'Earlier results are kept.');
         self::assertNotSame([], self::results($report, 'pgsql-mutex'), 'Later checks still run.');
         self::assertStringNotContainsString('secretOption', $report->json(), 'Exception messages are not printed.');
@@ -483,6 +494,28 @@ final class DiagnosticTest extends TestCase
         $absent = (new Diagnostic($app, new Options(sessionTable: 'web.sessions', sessionDb: 'none')))->run('22.0');
 
         self::assertSame(Status::Skipped, self::first($absent, 'mssql-session')->status, 'Unknown connection ID.');
+    }
+
+    public function testMysqlCharsetOfEveryComponentOfAClass(): void
+    {
+        $app = YiiApplication::create(
+            [
+                'components' => [
+                    'mysql' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'driverName' => 'mysql'],
+                    'pageCache' => ['class' => DbCache::class, 'db' => 'mysql', 'cacheTable' => 'page_cache'],
+                    'dataCache' => ['class' => DbCache::class, 'db' => 'mysql', 'cacheTable' => 'data_cache'],
+                ],
+            ],
+        );
+        $catalog = new FakeCatalog(collations: ['page_cache' => 'utf8mb4_bin', 'data_cache' => 'utf8mb4_bin']);
+
+        $results = self::results((new Diagnostic($app, new Options(), self::factory($catalog)))->run('22.0'), 'mysql-charset');
+
+        self::assertSame(
+            ['cache table page_cache (mysql)' => Status::Pass, 'cache table data_cache (mysql)' => Status::Pass],
+            self::statuses($results),
+            'Both cache components are checked.',
+        );
     }
 
     public function testMysqlCharsetOfTheFrameworkTables(): void
