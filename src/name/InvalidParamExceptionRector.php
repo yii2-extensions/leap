@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace yii\leap\name;
+
+use PhpParser\Node;
+use PhpParser\Node\Expr\New_;
+use PhpParser\Node\Name\FullyQualified;
+use PhpParser\Node\Stmt\Class_;
+use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\Contract\DocumentedRuleInterface;
+use Rector\RuleDoc\RuleDefinition;
+
+use function assert;
+
+/**
+ * Replaces `yii\base\InvalidParamException`, deprecated since Yii 2.0.14, with `yii\base\InvalidArgumentException` in
+ * `new` expressions and `extends` clauses.
+ *
+ * On Yii 2.0.x `InvalidArgumentException` extends `InvalidParamException`, so the new instances and subclasses are
+ * still caught by every existing `catch (InvalidParamException $e)` block. The declaration of
+ * `InvalidArgumentException` itself keeps its parent. Type references such as `catch`,
+ * `instanceof`, parameter types and `::class` are left unchanged: replacing them would stop matching the exceptions
+ * that other code still throws as `InvalidParamException`.
+ */
+final class InvalidParamExceptionRector extends AbstractRector implements DocumentedRuleInterface
+{
+    private const string INVALID_ARGUMENT_EXCEPTION = 'yii\base\InvalidArgumentException';
+    private const string INVALID_PARAM_EXCEPTION = 'yii\base\InvalidParamException';
+
+    public function getNodeTypes(): array
+    {
+        return [New_::class, Class_::class];
+    }
+
+    public function getRuleDefinition(): RuleDefinition
+    {
+        return new RuleDefinition(
+            'Replace deprecated InvalidParamException with InvalidArgumentException in new expressions and extends clauses',
+            [
+                new CodeSample(
+                    <<<'CODE_SAMPLE'
+                    throw new \yii\base\InvalidParamException('Invalid value.');
+                    CODE_SAMPLE,
+                    <<<'CODE_SAMPLE'
+                    throw new \yii\base\InvalidArgumentException('Invalid value.');
+                    CODE_SAMPLE,
+                ),
+            ],
+        );
+    }
+
+    public function refactor(Node $node): New_|Class_|null
+    {
+        if ($node instanceof New_) {
+            if (!$this->isName($node->class, self::INVALID_PARAM_EXCEPTION)) {
+                return null;
+            }
+
+            $node->class = new FullyQualified(self::INVALID_ARGUMENT_EXCEPTION);
+
+            return $node;
+        }
+
+        assert($node instanceof Class_);
+
+        if (
+            $node->extends === null
+            || !$this->isName($node->extends, self::INVALID_PARAM_EXCEPTION)
+            || $this->isName($node, self::INVALID_ARGUMENT_EXCEPTION)
+        ) {
+            return null;
+        }
+
+        $node->extends = new FullyQualified(self::INVALID_ARGUMENT_EXCEPTION);
+
+        return $node;
+    }
+}

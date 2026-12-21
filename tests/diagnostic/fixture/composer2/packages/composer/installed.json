@@ -1,0 +1,46 @@
+{
+    "packages": [
+        {
+            "name": "vendor/widget",
+            "version": "1.2.0",
+            "require": {
+                "yiisoft/yii2": "~2.0.14",
+                "invalid": [
+                    "not",
+                    "a",
+                    "string"
+                ]
+            }
+        },
+        {
+            "name": "vendor/legacy",
+            "version": "3.0.0",
+            "require": {
+                "yiisoft/yii2": "~2.0.20"
+            }
+        },
+        {
+            "name": "vendor/logger-one",
+            "version": "1.0.0",
+            "require": {
+                "psr/log": "^1.0"
+            }
+        },
+        {
+            "name": "vendor/logger-two",
+            "version": "1.0.0",
+            "require": {
+                "psr/log": "^2.0"
+            }
+        },
+        {
+            "name": "vendor/plain",
+            "version_normalized": "1.0.0.0"
+        },
+        {
+            "version": "1.0.0"
+        },
+        "not a package"
+    ],
+    "dev": true
+}

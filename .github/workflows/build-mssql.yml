@@ -1,0 +1,58 @@
+---
+on:
+  pull_request: &ignore-paths
+    paths-ignore:
+      - ".gitattributes"
+      - ".gitignore"
+      - "CHANGELOG.md"
+      - "docs/**"
+      - "README.md"
+
+  push: *ignore-paths
+
+name: build-mssql
+
+permissions:
+  contents: read
+
+jobs:
+  mssql:
+    name: SQL Server tests.
+    uses: yii2-framework/actions/.github/workflows/phpunit-database.yml@4bd25373aa13fc03cc8407d4c2d6c125e51c5e37 # v2.0.10
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    with:
+      concurrency-group: mssql-${{ github.ref }}
+      database-env: |
+        {
+          "ACCEPT_EULA": "Y",
+          "SA_PASSWORD": "YourStrong!Passw0rd",
+          "MSSQL_PID": "Developer"
+        }
+      database-health-cmd: "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U SA -P 'YourStrong!Passw0rd' -Q 'SELECT 1'"
+      database-health-retries: 5
+      database-image: mcr.microsoft.com/mssql/server
+      database-port: 1433
+      database-type: mssql
+      database-versions: '["2022-latest"]'
+      enable-concurrency: true
+      extensions: pdo, pdo_sqlsrv, sqlsrv, sodium
+      ignore-platform-reqs-php-version: "[8.6]"
+      os: '["ubuntu-latest"]'
+      php-ini-values: "date.timezone='UTC', pcov.directory=."
+      php-version: "[8.3, 8.6]"
+      phpunit-group: mssql
+      setup-commands: |
+        # Install Microsoft ODBC Driver for SQL Server
+        sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+
+        # Wait for SQL Server to be fully ready
+        sleep 15
+
+        # Create test database
+        docker exec -i "database-${GITHUB_RUN_ID}" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U SA -P 'YourStrong!Passw0rd' -Q "
+        IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = 'yiitest')
+        BEGIN
+            CREATE DATABASE yiitest;
+        END
+        "

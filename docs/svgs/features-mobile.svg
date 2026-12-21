@@ -10,48 +10,48 @@
     <g>
         <rect class="box-bg" x="16" y="16" width="588" height="84" rx="6"/>
         <rect x="16" y="16" width="4" height="84" fill="#1f883d"/>
-        <text class="title" x="32" y="42">Best Practices</text>
-        <text class="content" x="32" y="66">PSR standards &#8226; Clean code &#8226; Documentation ready</text>
-        <text class="content" x="32" y="84">PER 3.0 + PSR-12 coding standards</text>
+        <text class="title" x="32" y="42">Rector Engine</text>
+        <text class="content" x="32" y="66">Standard Rector configuration &#8226; Dry-run diffs before changes</text>
+        <text class="content" x="32" y="84">Built on rector/rector 2.9</text>
     </g>
 
     <g>
         <rect class="box-bg" x="16" y="116" width="588" height="84" rx="6"/>
         <rect x="16" y="116" width="4" height="84" fill="#1f883d"/>
-        <text class="title" x="32" y="142">Easy Setup</text>
-        <text class="content" x="32" y="166">Quick start template &#8226; Configuration examples &#8226; Clear structure</text>
-        <text class="content" x="32" y="184">Ready-to-use project scaffolding</text>
+        <text class="title" x="32" y="142">Release Sets</text>
+        <text class="content" x="32" y="166">LeapSetList::upTo() &#8226; Rewrites per Yii 2.0.x release</text>
+        <text class="content" x="32" y="184">19 type-guarded rules &#8226; from Yii 2.0.13 to 2.0.56</text>
     </g>
 
     <g>
         <rect class="box-bg" x="16" y="216" width="588" height="84" rx="6"/>
         <rect x="16" y="216" width="4" height="84" fill="#1f883d"/>
-        <text class="title" x="32" y="242">GitHub Actions</text>
-        <text class="content" x="32" y="266">CI/CD workflows &#8226; Automated testing &#8226; Quality checks</text>
-        <text class="content" x="32" y="284">Super-Linter &#8226; PHPStan &#8226; ECS &#8226; Infection</text>
+        <text class="title" x="32" y="242">Yii 2.0.13 to 22.0</text>
+        <text class="content" x="32" y="266">Installs on both lines &#8226; Console check of the environment</text>
+        <text class="content" x="32" y="284">SQL Server migrations for Yii 22.0 &#8226; Sets match Yii by name</text>
     </g>
 
     <g>
         <rect class="box-bg" x="16" y="316" width="588" height="84" rx="6"/>
         <rect x="16" y="316" width="4" height="84" fill="#1f883d"/>
         <text class="title" x="32" y="342">Quality Tools</text>
-        <text class="content" x="32" y="366">PHPStan Level Max &#8226; StyleCI &#8226; Super-Linter integration</text>
-        <text class="content" x="32" y="384">Mutation testing with 100% MSI requirement</text>
+        <text class="content" x="32" y="366">PHPStan Level Max &#8226; ECS &#8226; StyleCI &#8226; Rector</text>
+        <text class="content" x="32" y="384">Infection mutation testing with 100% MSI thresholds</text>
     </g>
 
     <g>
         <rect class="box-bg" x="16" y="416" width="588" height="84" rx="6"/>
         <rect x="16" y="416" width="4" height="84" fill="#1f883d"/>
         <text class="title" x="32" y="442">PHP 8.3+</text>
-        <text class="content" x="32" y="466">Modern PHP features &#8226; Type safety &#8226; Performance optimizations</text>
-        <text class="content" x="32" y="484">Multi-version CI matrix: 8.3, 8.4, 8.5</text>
+        <text class="content" x="32" y="466">Runs on PHP 8.3 or later &#8226; Strict types &#8226; Typed constants</text>
+        <text class="content" x="32" y="484">Multi-version CI matrix: 8.3, 8.4, 8.5, 8.6</text>
     </g>
 
     <g>
         <rect class="box-bg" x="16" y="516" width="588" height="84" rx="6"/>
         <rect x="16" y="516" width="4" height="84" fill="#1f883d"/>
-        <text class="title" x="32" y="542">Testing Ready</text>
-        <text class="content" x="32" y="566">PHPUnit 11.5 &#8226; Mutation testing &#8226; Codecov integration</text>
-        <text class="content" x="32" y="584">Dependency checker &#8226; Rector automated refactoring</text>
+        <text class="title" x="32" y="542">Fixture Tested</text>
+        <text class="content" x="32" y="566">PHPUnit 12.5 &#8226; Rector fixture tests &#8226; Codecov integration</text>
+        <text class="content" x="32" y="584">Skip fixtures for unrelated APIs &#8226; Set files checked for loading</text>
     </g>
 </svg>

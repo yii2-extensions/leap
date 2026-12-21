@@ -1,0 +1,7 @@
+includes:
+    - detection-test.neon
+
+parameters:
+    # A separate container, so the class `Yii` that the fixture declares is not cached as missing by other tests.
+    leap:
+        targetYii: '22.0'

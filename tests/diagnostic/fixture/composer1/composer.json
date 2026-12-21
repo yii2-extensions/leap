@@ -1,0 +1,10 @@
+{
+    "require": {
+        "yiisoft/yii2": "~2.0.13"
+    },
+    "config": {
+        "platform": {
+            "ext-intl": "1.0"
+        }
+    }
+}

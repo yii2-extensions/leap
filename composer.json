@@ -1,22 +1,32 @@
 {
-    "name": "yii2-extensions/template",
+    "name": "yii2-extensions/leap",
     "type": "library",
-    "description": "_____",
-    "homepage": "https://yii2-framework.github.io/docs/extensions/template/",
+    "description": "Rector-based toolkit that automates upgrading Yii2 applications, with PHPStan rules that report the rest.",
+    "homepage": "https://yii2-framework.github.io/docs/extensions/leap/",
     "keywords": [
-        "_____"
+        "deprecation",
+        "phpstan",
+        "rector",
+        "refactoring",
+        "upgrade",
+        "yii2",
+        "yii22"
     ],
     "license": "BSD-3-Clause",
     "support": {
-        "docs": "https://yii2-framework.github.io/docs/extensions/template/",
-        "issues": "https://github.com/yii2-extensions/template/issues",
-        "source": "https://github.com/yii2-extensions/template"
+        "docs": "https://yii2-framework.github.io/docs/extensions/leap/",
+        "issues": "https://github.com/yii2-extensions/leap/issues",
+        "source": "https://github.com/yii2-extensions/leap"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
         "php": ">=8.3",
-        "yiisoft/yii2": "^22.0@dev"
+        "ext-pdo": "*",
+        "composer/semver": "^3.4",
+        "phpstan/phpstan": "^2.3.5",
+        "rector/rector": "^2.9.7",
+        "yiisoft/yii2": "~2.0.13 || ^22.0@dev"
     },
     "require-dev": {
         "infection/infection": "^0.35",
@@ -25,22 +35,21 @@
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0.3",
-        "phpunit/phpunit": "^12.5",
-        "yii2-extensions/phpstan": "^0.6"
+        "phpunit/phpunit": "^12.5"
     },
     "autoload": {
         "psr-4": {
-            "yii\\template\\": "src"
+            "yii\\leap\\": "src"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "yii\\template\\tests\\": "tests"
+            "yii\\leap\\tests\\": "tests"
         }
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "1.0.x-dev"
+            "dev-main": "0.1.x-dev"
         }
     },
     "config": {
@@ -79,5 +88,11 @@
         "static": "Runs static analysis with PHPStan.",
         "tests": "Runs PHPUnit.",
         "zizmor": "Audits GitHub Actions workflows with zizmor."
-    }
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ]
 }
