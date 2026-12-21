@@ -86,7 +86,15 @@ final readonly class Diagnostic
     public function run(string $target): Report
     {
         $current = $this->currentVersion;
-        $connections = $this->components(Connection::class);
+        $componentFailure = [];
+
+        try {
+            $connections = $this->components(Connection::class);
+        } catch (Exception $e) {
+            $connections = [];
+            $componentFailure = [self::failure('database', 'components', $e)];
+        }
+
         $root = ComposerMetadata::root($this->app->getVendorPath());
         $packages = ComposerMetadata::installed($this->app->getVendorPath());
 
@@ -94,6 +102,7 @@ final readonly class Diagnostic
             PhpCheck::run(PHP_VERSION, $target),
             PhpCheck::platform($root['platform'] ?? null, $root !== null, $target),
             YiiCheck::run($current, $target),
+            ...$componentFailure,
             ...$this->databases($connections, $target),
             $this->guardedSession($target),
             ...$this->guarded('mssql-rbac', $this->options->authManager, fn(): array => $this->rbac($target)),

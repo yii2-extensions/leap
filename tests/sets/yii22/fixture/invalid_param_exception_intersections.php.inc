@@ -48,6 +48,18 @@ final class IntersectionHandler
     public function unrelated((Countable&Marker)|InvalidParamException $exception): void
     {
     }
+
+    public function equalAfterRename((InvalidParamException&Marker)|(InvalidArgumentException&Marker) $exception): void
+    {
+    }
+
+    public function equalInAnotherOrder((Marker&InvalidParamException)|(InvalidArgumentException&Marker)|null $exception): void
+    {
+    }
+
+    public function distinct((InvalidParamException&Marker)|(Countable&Marker) $exception): void
+    {
+    }
 }
 
 ?>
@@ -100,6 +112,18 @@ final class IntersectionHandler
     }
 
     public function unrelated((Countable&Marker)|\yii\base\InvalidArgumentException $exception): void
+    {
+    }
+
+    public function equalAfterRename(\yii\base\InvalidArgumentException&Marker $exception): void
+    {
+    }
+
+    public function equalInAnotherOrder((Marker&\yii\base\InvalidArgumentException)|null $exception): void
+    {
+    }
+
+    public function distinct((\yii\base\InvalidArgumentException&Marker)|(Countable&Marker) $exception): void
     {
     }
 }

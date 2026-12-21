@@ -51,6 +51,16 @@ final class CountedLogConfig
         $registry->target->rotateByCopy = false;
     }
 
+    public function repeatedDunderClass(): array
+    {
+        return ['class' => FileTarget::class, '__class' => Security::class, '__class' => Security::class, 'rotateByCopy' => false];
+    }
+
+    public function repeatedClassBesideDunderClass(): array
+    {
+        return ['class' => Security::class, 'class' => Security::class, '__class' => FileTarget::class, 'rotateByCopy' => false];
+    }
+
     public function security(Security $peer, int $step): void
     {
         $peer->passwordHashStrategy = ++$step;

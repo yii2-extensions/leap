@@ -27,18 +27,16 @@ final class ArrayItems
      * Returns the item of `$array` that names its class, or `null` without one.
      *
      * An array with both a `class` and a `__class` item also returns `null`: `Yii::createObject()` gives `__class`
-     * precedence, while `yii\di\Container::set()` keeps `class`.
+     * precedence, while `yii\di\Container::set()` keeps `class`. So does an array in which either key is repeated
+     * or may come from an unpacked array or a key that is not a literal.
      */
     public static function classItem(Array_ $array): ArrayItem|null
     {
-        $classItem = self::item($array, 'class');
-        $dunderClassItem = self::item($array, '__class');
-
-        if ($dunderClassItem === null) {
-            return $classItem;
+        if (self::lacks($array, '__class')) {
+            return self::item($array, 'class');
         }
 
-        return $classItem === null ? $dunderClassItem : null;
+        return self::lacks($array, 'class') ? self::item($array, '__class') : null;
     }
 
     /**

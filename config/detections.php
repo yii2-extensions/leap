@@ -28,9 +28,6 @@ use yii\leap\rules\condition\WithoutParentCall;
 use yii\leap\rules\Context;
 use yii\leap\rules\Detection;
 
-use function strrpos;
-use function substr;
-
 /*
  * Registry of the upgrade changes that the PHPStan rules of `extension.neon` report, read by
  * `yii\leap\rules\Registry`.
@@ -965,7 +962,7 @@ $detections = [
         tip: 'Move the class into commandMap, keyed by driver name; a class for MSSQL must extend '
             . 'yii\db\mssql\Command on Yii 22.0.',
         set: 'YII_22',
-        setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral()],
+        setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral(true)],
     ),
     new Detection(
         id: 'D17, V2014-15',
@@ -1007,7 +1004,7 @@ foreach (
         message: "deprecated since Yii 2.0.14.1 and removed in Yii 22.0, which always enables $support.",
         tip: "Remove the option and make the code accept the decoded values that $support returns.",
         set: 'YII_22',
-        setConditions: [new OptionValue([false]), new OptionLiteral()],
+        setConditions: [new OptionValue([false]), new OptionLiteral(false)],
     );
 }
 
@@ -1023,7 +1020,7 @@ $detections = [
         message: 'deprecated since Yii 2.0.14.1 and removed in Yii 22.0, which returns array columns as PHP arrays.',
         tip: 'Remove the option and make the code accept PHP arrays instead of ArrayExpression objects.',
         set: 'YII_22',
-        setConditions: [new OptionValue([false]), new OptionLiteral()],
+        setConditions: [new OptionValue([false]), new OptionLiteral(false)],
     ),
     new Detection(
         id: 'D36, V2014-B09',

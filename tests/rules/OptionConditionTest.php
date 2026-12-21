@@ -6,6 +6,10 @@ namespace yii\leap\tests\rules;
 
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPUnit\Framework\TestCase;
@@ -38,10 +42,36 @@ final class OptionConditionTest extends TestCase
     {
         $scope = self::createStub(Scope::class);
 
-        self::assertFalse((new OptionLiteral())->matches(new Array_([]), null, 'yii\db\Connection', $scope), 'No option.');
-        self::assertTrue(
-            (new OptionLiteral())->matches(null, new ArrayItem(new String_('yii\db\Command')), 'yii\db\Connection', $scope),
-            'A string literal.',
-        );
+        $string = new ArrayItem(new String_('yii\db\Command'));
+        $classConstant = new ArrayItem(new ClassConstFetch(new Name('Command'), 'class'));
+        $dynamicClassConstant = new ArrayItem(new ClassConstFetch(new Variable('command'), 'class'));
+        $constant = new ArrayItem(new ConstFetch(new Name('false')));
+        $variable = new ArrayItem(new Variable('value'));
+
+        foreach ([true, false] as $className) {
+            self::assertFalse(
+                (new OptionLiteral($className))->matches(new Array_([]), null, 'yii\db\Connection', $scope),
+                'No option.',
+            );
+            self::assertFalse(
+                (new OptionLiteral($className))->matches(null, $variable, 'yii\db\Connection', $scope),
+                'A variable is no literal.',
+            );
+        }
+
+        $forms = [[$string, true, false], [$classConstant, true, false], [$dynamicClassConstant, false, false], [$constant, false, true]];
+
+        foreach ($forms as [$item, $asClassName, $asBoolean]) {
+            self::assertSame(
+                $asClassName,
+                (new OptionLiteral(true))->matches(null, $item, 'yii\db\Connection', $scope),
+                'Class names: string literals and constants of named classes.',
+            );
+            self::assertSame(
+                $asBoolean,
+                (new OptionLiteral(false))->matches(null, $item, 'yii\db\Connection', $scope),
+                'Booleans: constants only.',
+            );
+        }
     }
 }

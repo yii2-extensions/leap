@@ -6,6 +6,7 @@ namespace yii\leap\tests\config;
 
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,6 +18,23 @@ use yii\leap\config\ArrayItems;
  */
 final class ArrayItemsTest extends TestCase
 {
+    /**
+     * @return array<string, array{string, string|null}>
+     */
+    public static function provideClassItems(): array
+    {
+        return [
+            'class only' => ["['class' => 1, 'option' => 3]", 'class'],
+            'dunder class only' => ["['__class' => 2, 'option' => 3]", '__class'],
+            'neither' => ["['option' => 3]", null],
+            'both' => ["['class' => 1, '__class' => 2]", null],
+            'repeated class' => ["['class' => 1, 'class' => 1]", null],
+            'repeated dunder class beside class' => ["['class' => 1, '__class' => 2, '__class' => 2]", null],
+            'repeated class beside dunder class' => ["['class' => 1, 'class' => 1, '__class' => 2]", null],
+            'unpacked array beside class' => ["['class' => 1, ...\$override]", null],
+            'dynamic key beside dunder class' => ["['__class' => 2, \$key => 1]", null],
+        ];
+    }
     /**
      * @return array<string, array{string, int|null}>
      */
@@ -54,6 +72,19 @@ final class ArrayItemsTest extends TestCase
             'dynamic key without it' => ["['class' => 'A', \$key => 2]", null, false],
             'constant key' => ['[self::OPTION => 2]', null, false],
         ];
+    }
+
+    #[DataProvider('provideClassItems')]
+    public function testClassItemNeedsTheOtherKeyToBeAbsent(string $code, string|null $key): void
+    {
+        $item = ArrayItems::classItem(self::parse($code));
+
+        self::assertSame($key === null, $item === null, 'Whether one item provably names the class.');
+
+        if ($item !== null) {
+            self::assertInstanceOf(String_::class, $item->key, 'Class items have string keys.');
+            self::assertSame($key, $item->key->value, 'Key of the class item.');
+        }
     }
 
     #[DataProvider('provideEntryCounts')]

@@ -142,7 +142,7 @@ final class ConfigurationRuleTest extends DetectionRuleTestCase
                 message: 'removed in Yii 22.0.',
                 tip: 'Use commandMap.',
                 set: 'YII_22',
-                setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral()],
+                setConditions: [new OptionValue(['yii\db\Command']), new OptionLiteral(true)],
             ),
             new Detection(
                 id: 'T03',

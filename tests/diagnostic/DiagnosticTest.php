@@ -36,6 +36,7 @@ use yii\web\Session;
 
 use function array_filter;
 use function array_keys;
+use function array_search;
 use function array_slice;
 use function array_values;
 use function dirname;
@@ -234,6 +235,32 @@ final class DiagnosticTest extends TestCase
         );
         self::assertSame(Status::Pass, self::first($report, 'bower-packages')->status, 'No Bower package installed.');
         self::assertTrue($report->failed(), 'A failure fails the report.');
+    }
+
+    public function testConnectionComponentFailureStaysInTheReport(): void
+    {
+        $app = YiiApplication::create(
+            ['components' => ['broken' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:', 'secretOption' => 1]]],
+        );
+
+        $report = (new Diagnostic($app))->run('22.0');
+
+        self::assertEquals(
+            new Result(
+                'database',
+                'components',
+                Status::Fail,
+                'check failed (yii\\base\\UnknownPropertyException, code 0)',
+                'a reachable database and a resolvable component',
+                'fix the connection or the component configuration and run the diagnostic again.',
+            ),
+            self::first($report, 'database'),
+            'The failed resolution is a database failure.',
+        );
+        self::assertSame(3, array_search(self::first($report, 'database'), $report->results, true), 'After the Yii check.');
+        self::assertSame('php', ListItem::at($report->results, 0)->check, 'Earlier results are kept.');
+        self::assertNotSame([], self::results($report, 'pgsql-mutex'), 'Later checks still run.');
+        self::assertStringNotContainsString('secretOption', $report->json(), 'Exception messages are not printed.');
     }
 
     public function testDatabasePoolsAndFailures(): void

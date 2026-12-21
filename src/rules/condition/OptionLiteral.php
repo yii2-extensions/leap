@@ -13,17 +13,25 @@ use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 
 /**
- * Matches configurations that write the value of the detected option as a string literal, a constant such as `false`
- * or a constant of a named class such as `Foo::class`, the forms that the rewrite of an obsolete option accepts.
+ * Matches configurations that write the value of the detected option in a form that the rewrite of an obsolete
+ * option accepts: for a class name, a string literal or a constant of a named class such as `Foo::class`; for a
+ * boolean, a constant such as `false`.
  */
-final class OptionLiteral implements OptionCondition
+final readonly class OptionLiteral implements OptionCondition
 {
+    /**
+     * @param bool $className Whether the obsolete value is a class name; otherwise it is a boolean.
+     */
+    public function __construct(private bool $className) {}
+
     public function matches(Array_|null $config, ArrayItem|null $option, string $class, Scope $scope): bool
     {
         $value = $option?->value;
 
-        return $value instanceof String_
-            || $value instanceof ConstFetch
-            || ($value instanceof ClassConstFetch && $value->class instanceof Name);
+        if (!$this->className) {
+            return $value instanceof ConstFetch;
+        }
+
+        return $value instanceof String_ || ($value instanceof ClassConstFetch && $value->class instanceof Name);
     }
 }

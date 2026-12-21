@@ -24,7 +24,11 @@ use Rector\RuleDoc\RuleDefinition;
 
 use function assert;
 use function count;
+use function implode;
+use function in_array;
 use function property_exists;
+use function sort;
+use function strtolower;
 
 /**
  * Replaces the type references to `yii\base\InvalidParamException`, which Yii 22.0 removes, with
@@ -211,6 +215,7 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
         $hasPlainMember = $this->nodeNameResolver->isName($type->types, self::INVALID_ARGUMENT_EXCEPTION)
             || $this->nodeNameResolver->isName($type->types, self::INVALID_PARAM_EXCEPTION);
         $members = [];
+        $signatures = [];
         $changed = false;
 
         foreach ($type->types as $member) {
@@ -233,6 +238,15 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
                     $member = $intersection;
                     $changed = true;
                 }
+
+                // The rename can make two intersections equal, which PHP rejects as a duplicate.
+                $signature = $this->signature($member);
+
+                if (in_array($signature, $signatures, true)) {
+                    continue;
+                }
+
+                $signatures[] = $signature;
             }
 
             $members[] = $member;
@@ -280,5 +294,22 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
         }
 
         return $changed ? $renamed : null;
+    }
+
+    /**
+     * Returns the lowercase member names of `$type` in alphabetical order, which identify an intersection whatever
+     * the order of its members; a single class gives its name.
+     */
+    private function signature(IntersectionType|Name $type): string
+    {
+        $names = [];
+
+        foreach ($type instanceof Name ? [$type] : $type->types as $member) {
+            $names[] = strtolower($this->getName($member) ?? '');
+        }
+
+        sort($names);
+
+        return implode('&', $names);
     }
 }
