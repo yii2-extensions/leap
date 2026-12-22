@@ -6,21 +6,24 @@ namespace yii\leap\diagnostic;
 
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
+use InvalidArgumentException;
 use UnexpectedValueException;
 use yii\leap\YiiVersion;
 
 use function array_keys;
 use function array_slice;
+use function count;
 use function explode;
 use function implode;
+use function in_array;
 use function sprintf;
 use function str_contains;
 use function str_starts_with;
 
 /**
  * Checks the Composer metadata of an application against the target release: packages whose `yiisoft/yii2`
- * constraint rejects it, packages that pin a dependency of Yii 22.0 to an incompatible range, and Bower packages that
- * Yii 22.0 no longer needs.
+ * constraint rejects it, the constraints that the Yii extensions need on Yii 22.0, packages that pin a dependency of Yii
+ * 22.0 to an incompatible range, and Bower packages that Yii 22.0 no longer needs.
  *
  * Constraints are evaluated with `composer/semver`, as Composer evaluates them.
  */
@@ -80,6 +83,90 @@ final class PackageCheck
             'no Bower package needed by Yii 22.0',
             $action,
         );
+    }
+
+    /**
+     * Returns the constraint that each installed Yii package needs for the target, with the `fix` keys `package`,
+     * `constraint`, `development` (it belongs in `require-dev`) and `optional`.
+     *
+     * For a Yii 2.0.x target, only the framework is returned: Composer resolves its extensions with it.
+     *
+     * An extension without a branch for Yii 22.0 is left to {@see yii()}. The framework itself is information, because
+     * requiring it is the switch; so is `yiisoft/yii2-jquery` when it is not installed, because only applications that
+     * use the client scripts of Yii 2.0.x need it.
+     *
+     * @param list<array{name: string, version: string, require: array<string, string>}> $packages
+     * @param list<string> $development Names of the packages that belong in `require-dev`.
+     *
+     * @return list<Result>
+     */
+    public static function companions(array $packages, string $target, array $development): array
+    {
+        $versions = self::versions($target);
+        $framework = $versions[count($versions) - 1];
+        $changes = self::framework($packages, $target, $framework);
+
+        if (!Requirements::isYii22($target)) {
+            return $changes !== []
+                ? $changes
+                : [Result::skipped('composer-companion', 'vendor', 'the 22.x branches of the extensions need Yii 22.0')];
+        }
+
+        $jqueryConstraint = Yii22Packages::JQUERY;
+        $jquery = [
+            new Result(
+                'composer-companion',
+                'yiisoft/yii2-jquery',
+                Status::Info,
+                'not installed',
+                "yiisoft/yii2-jquery:$jqueryConstraint when the application uses the client scripts of Yii 2.0.x",
+                'Yii 22.0 no longer ships the client scripts of the validators, ActiveForm, GridView and Captcha: to keep '
+                . "them, require yiisoft/yii2-jquery:$jqueryConstraint and add \\yii\\jquery\\Bootstrap::class to the "
+                . 'bootstrap of the web configuration.',
+                self::fix('yiisoft/yii2-jquery', $jqueryConstraint, false, true),
+            ),
+        ];
+
+        foreach ($packages as ['name' => $name, 'version' => $version, 'require' => $require]) {
+            if ($name === 'yiisoft/yii2-jquery') {
+                $jquery = [];
+            }
+
+            $constraint = Yii22Packages::COMPANIONS[$name] ?? null;
+            $yii = $require['yiisoft/yii2'] ?? '*';
+            $accepts = self::accepts($yii, $versions);
+
+            if ($constraint === null || ($accepts && !self::matches($version, '<22.0.0-dev'))) {
+                continue;
+            }
+
+            $changes[] = new Result(
+                'composer-companion',
+                $name,
+                $accepts ? Status::Warning : Status::Fail,
+                "$version, which requires yiisoft/yii2 $yii",
+                "$name:$constraint",
+                $accepts
+                    ? "require $name:$constraint in the same Composer update as yiisoft/yii2:$framework: the installed "
+                        . 'release accepts Yii 22.0, but only that branch is developed for it.'
+                    : "require $name:$constraint in the same Composer update as yiisoft/yii2:$framework: the installed "
+                        . 'release rejects Yii 22.0.',
+                self::fix($name, $constraint, in_array($name, $development, true)),
+            );
+        }
+
+        if ($changes === []) {
+            $changes[] = new Result(
+                'composer-companion',
+                'vendor',
+                Status::Pass,
+                'no Yii package below its 22.x branch',
+                'the 22.x branch of every installed Yii package',
+                'none.',
+            );
+        }
+
+        return [...$changes, ...$jquery];
     }
 
     /**
@@ -218,11 +305,82 @@ final class PackageCheck
     }
 
     /**
+     * Returns whether a `yiisoft/yii2` constraint accepts one of `$versions`; an unreadable one, which {@see yii()}
+     * reports, does.
+     *
+     * @param non-empty-list<string> $versions
+     */
+    private static function accepts(string $constraint, array $versions): bool
+    {
+        try {
+            return Semver::satisfiedBy($versions, $constraint) !== [];
+        } catch (UnexpectedValueException) {
+            return true;
+        }
+    }
+
+    /**
+     * @return array{package: string, constraint: string, development: bool, optional: bool}
+     */
+    private static function fix(string $package, string $constraint, bool $development, bool $optional = false): array
+    {
+        return [
+            'package' => $package,
+            'constraint' => $constraint,
+            'development' => $development,
+            'optional' => $optional,
+        ];
+    }
+
+    /**
+     * Returns the change of the framework itself, or nothing when the installed version reaches the target.
+     *
+     * @param list<array{name: string, version: string, require: array<string, string>}> $packages
+     *
+     * @return list<Result>
+     */
+    private static function framework(array $packages, string $target, string $constraint): array
+    {
+        foreach ($packages as ['name' => $name, 'version' => $version]) {
+            if ($name === 'yiisoft/yii2' && !self::reaches($version, $target)) {
+                return [
+                    new Result(
+                        'composer-companion',
+                        $name,
+                        Status::Info,
+                        $version,
+                        "$name:$constraint",
+                        Requirements::isYii22($target)
+                            ? 'the switch itself: require it in the same Composer update as the extensions of this check.'
+                            : 'the switch itself: require it and update with all dependencies.',
+                        self::fix($name, $constraint, false),
+                    ),
+                ];
+            }
+        }
+
+        return [];
+    }
+
+    /**
      * Returns whether `$name` is neither the framework, whose Bower requirements Yii 22.0 drops, nor a Bower package.
      */
     private static function isApplicationPackage(string $name): bool
     {
         return $name !== 'yiisoft/yii2' && !str_starts_with($name, 'bower-asset/');
+    }
+
+    /**
+     * Returns whether an installed version is in the range `$range`; a version without a number, such as `dev-master`,
+     * is in none.
+     */
+    private static function matches(string $version, string $range): bool
+    {
+        try {
+            return Semver::satisfies($version, $range);
+        } catch (UnexpectedValueException) {
+            return false;
+        }
     }
 
     private static function ranges(): string
@@ -234,6 +392,19 @@ final class PackageCheck
         }
 
         return implode(', ', $ranges);
+    }
+
+    /**
+     * Returns whether the installed framework version `$version` is the target or later; one that leap does not support,
+     * such as a fork, is not.
+     */
+    private static function reaches(string $version, string $target): bool
+    {
+        try {
+            return YiiVersion::covers($target, $version);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
     }
 
     private static function unreadable(string $check, string $package, string $observed): Result

@@ -13,6 +13,7 @@ use yii\BaseYii;
 use yii\caching\DbCache;
 use yii\caching\FileCache;
 use yii\db\Connection;
+use yii\db\Exception as DbException;
 use yii\di\Instance;
 use yii\i18n\DbMessageSource;
 use yii\leap\db\ConnectionReader;
@@ -41,6 +42,8 @@ use function is_string;
 use function spl_object_id;
 use function sprintf;
 use function str_starts_with;
+use function strstr;
+use function strtolower;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION;
@@ -49,7 +52,7 @@ use const PHP_VERSION;
  * Collects the runtime facts of a running Yii application and runs every diagnostic check for a target release.
  *
  * It only reads: it opens the configured database connections and queries their catalogs, reads the Composer metadata
- * and checks directories. Components are instantiated only when their definition names a class the checks need (a
+ * and the tokens of the application sources, and checks directories. Components are instantiated only when their definition names a class the checks need (a
  * database connection, `DbSession`, `DbManager`, `DbCache`, `DbMessageSource`); `FileCache` and mutex components are
  * read from their definitions, because instantiating them can create directories or open connections. Credentials and
  * DSNs are never part of a result.
@@ -69,12 +72,15 @@ final readonly class Diagnostic
      * @param Closure(Connection): Reader|null $readerFactory Creates the catalog reader of a connection; defaults to
      * {@see ConnectionReader}.
      * @param string|null $currentVersion Yii version the application runs; defaults to `Yii::getVersion()`.
+     * @param string|null $missingConfiguration Console configuration that does not exist, so `$app` holds no component
+     * or alias of the application and the checks that need them are skipped; `null` for the configured application.
      */
     public function __construct(
         private Application $app,
         private Options $options = new Options(),
         Closure|null $readerFactory = null,
         string|null $currentVersion = null,
+        private string|null $missingConfiguration = null,
     ) {
         $this->currentVersion = $currentVersion ?? BaseYii::getVersion();
         $this->readerFactory = $readerFactory ?? static fn(Connection $db): Reader => new ConnectionReader($db);
@@ -86,24 +92,6 @@ final readonly class Diagnostic
     public function run(string $target): Report
     {
         $current = $this->currentVersion;
-        $connections = [];
-        $connectionFailures = [];
-
-        // A connection that cannot be created fails alone: the other connections are still checked.
-        foreach (array_keys($this->definitions(Connection::class)) as $id) {
-            try {
-                $connection = $this->app->get($id);
-            } catch (Exception $e) {
-                $connectionFailures[] = self::failure('database', $id, $e);
-
-                continue;
-            }
-
-            if ($connection instanceof Connection) {
-                $connections[$id] = $connection;
-            }
-        }
-
         $root = ComposerMetadata::root($this->app->getVendorPath());
         $packages = ComposerMetadata::installed($this->app->getVendorPath());
 
@@ -111,11 +99,15 @@ final readonly class Diagnostic
             PhpCheck::run(PHP_VERSION, $target),
             PhpCheck::platform($root['platform'] ?? null, $root !== null, $target),
             YiiCheck::run($current, $target),
-            ...$connectionFailures,
-            ...$this->databases($connections, $target),
-            $this->guardedSession($target),
-            ...$this->guarded('mssql-rbac', $this->options->authManager, fn(): array => $this->rbac($target)),
-            ...$this->guarded('mysql-charset', 'tables', fn(): array => $this->charsets($connections, $target)),
+            ...$this->configured(
+                [
+                    'database' => 'components',
+                    'mssql-session' => $this->options->session,
+                    'mssql-rbac' => $this->options->authManager,
+                    'mysql-charset' => 'tables',
+                ],
+                fn(): array => $this->storage($target),
+            ),
         ];
 
         if ($packages === null) {
@@ -127,42 +119,38 @@ final readonly class Diagnostic
                 ...PackageCheck::yii($packages, $target),
                 ...PackageCheck::dependencies($withRoot, $target),
                 PackageCheck::bower($packages, $target),
+                ...PackageCheck::companions(
+                    $packages,
+                    $target,
+                    ComposerMetadata::development($this->app->getVendorPath()),
+                ),
             ];
         }
+
+        $sources = new ApplicationSources($this->app->getVendorPath());
 
         return new Report(
             $target,
             $current,
             [
                 ...$results,
-                ...$this->aliases($current, $target),
-                ...DeploymentCheck::fileCache($current, $target, $this->fileCaches()),
-                ...DeploymentCheck::mutex(
-                    'mysql-mutex',
-                    MysqlMutex::class,
-                    '2.0.47',
-                    'prefixes the lock names with the database name',
-                    $current,
-                    $target,
-                    array_keys($this->definitions(MysqlMutex::class)),
-                ),
-                ...DeploymentCheck::mutex(
-                    'pgsql-mutex',
-                    PgsqlMutex::class,
-                    '2.0.56',
-                    'derives other advisory lock keys from the lock names',
-                    $current,
-                    $target,
-                    array_keys($this->definitions(PgsqlMutex::class)),
+                ...AutoloadCheck::run($target, $sources->aliasNamespaces($this->missingConfiguration !== null)),
+                ...$this->assets($current, $target, $sources),
+                ...$this->configured(
+                    ['file-cache' => 'components', 'mysql-mutex' => 'components', 'pgsql-mutex' => 'components'],
+                    fn(): array => $this->deployment($current, $target),
                 ),
             ],
+            $this->missingConfiguration === null,
         );
     }
 
     /**
+     * Returns the results of the asset aliases and the NPM packages.
+     *
      * @return list<Result>
      */
-    private function aliases(string $current, string $target): array
+    private function assets(string $current, string $target, ApplicationSources $sources): array
     {
         $vendor = $this->app->getVendorPath();
         $base = $this->app->getBasePath();
@@ -182,13 +170,25 @@ final readonly class Diagnostic
         $this->collectBowerReferences($this->app->getComponents(true), 'components', $references);
 
         return [
-            AliasCheck::bower(
-                $target,
-                $bower === false ? null : $bower,
-                !$on22 && $bower === $vendor . DIRECTORY_SEPARATOR . 'bower',
-                $references,
+            ...$this->configured(
+                ['alias-bower' => '@bower', 'alias-npm' => '@npm'],
+                static fn(): array => [
+                    AliasCheck::bower(
+                        $target,
+                        $bower === false ? null : $bower,
+                        !$on22 && $bower === $vendor . DIRECTORY_SEPARATOR . 'bower',
+                        $references,
+                    ),
+                    AliasCheck::npm(
+                        $target,
+                        $npmDirectory,
+                        is_dir($npmDirectory),
+                        $npmFramework,
+                        ComposerMetadata::directory($vendor),
+                    ),
+                ],
             ),
-            AliasCheck::npm($target, $npmDirectory, is_dir($npmDirectory), $npmFramework),
+            ...AssetCheck::run($target, $npmDirectory, $npmFramework, $sources->names()),
         ];
     }
 
@@ -290,6 +290,33 @@ final readonly class Diagnostic
     }
 
     /**
+     * Returns the results of `$run`, or one skipped result per check when the application has no configuration.
+     *
+     * @param array<string, string> $checks Subjects of the skipped results, keyed by check.
+     * @param Closure(): list<Result> $run
+     *
+     * @return list<Result>
+     */
+    private function configured(array $checks, Closure $run): array
+    {
+        if ($this->missingConfiguration === null) {
+            return $run();
+        }
+
+        $results = [];
+
+        foreach ($checks as $check => $subject) {
+            $results[] = Result::skipped(
+                $check,
+                $subject,
+                "the console configuration '$this->missingConfiguration' does not exist; name one with --config=<file>",
+            );
+        }
+
+        return $results;
+    }
+
+    /**
      * Returns the connection that a component property holds once the component is initialized.
      *
      * @param array<mixed>|Connection|string $db
@@ -310,11 +337,18 @@ final readonly class Diagnostic
 
             return DatabaseCheck::run($subject, $db->getDriverName() ?? '', is_string($version) ? $version : '', $target);
         } catch (Exception $e) {
+            $observed = sprintf('connection failed (%s, code %s)', $e::class, $e->getCode());
+
+            // Yii wraps the error of the driver; any other exception is a wrong configuration.
+            if ($db !== null && $e instanceof DbException) {
+                return DatabaseCheck::unverified($subject, strtolower((string) strstr($db->dsn, ':', true)), $observed, $target);
+            }
+
             return new Result(
                 'database',
                 $subject,
                 Status::Fail,
-                sprintf('connection failed (%s, code %s)', $e::class, $e->getCode()),
+                $observed,
                 'a reachable database server',
                 'check the connection configuration; the server version could not be read.',
             );
@@ -399,6 +433,36 @@ final readonly class Diagnostic
         }
 
         return $definitions;
+    }
+
+    /**
+     * Returns the deployment steps of the cache and mutex components.
+     *
+     * @return list<Result>
+     */
+    private function deployment(string $current, string $target): array
+    {
+        return [
+            ...DeploymentCheck::fileCache($current, $target, $this->fileCaches()),
+            ...DeploymentCheck::mutex(
+                'mysql-mutex',
+                MysqlMutex::class,
+                '2.0.47',
+                'prefixes the lock names with the database name',
+                $current,
+                $target,
+                array_keys($this->definitions(MysqlMutex::class)),
+            ),
+            ...DeploymentCheck::mutex(
+                'pgsql-mutex',
+                PgsqlMutex::class,
+                '2.0.56',
+                'derives other advisory lock keys from the lock names',
+                $current,
+                $target,
+                array_keys($this->definitions(PgsqlMutex::class)),
+            ),
+        ];
     }
 
     private static function failure(string $check, string $subject, Exception $e): Result
@@ -631,5 +695,39 @@ final readonly class Diagnostic
         $plan = (new Inspector(($this->readerFactory)($db)))->session($db->getSchema()->getRawTableName($table));
 
         return MssqlCheck::session($plan);
+    }
+
+    /**
+     * Returns the results that read the database connections of the application.
+     *
+     * @return list<Result>
+     */
+    private function storage(string $target): array
+    {
+        $connections = [];
+        $failures = [];
+
+        // A connection that cannot be created fails alone: the other connections are still checked.
+        foreach (array_keys($this->definitions(Connection::class)) as $id) {
+            try {
+                $connection = $this->app->get($id);
+            } catch (Exception $e) {
+                $failures[] = self::failure('database', $id, $e);
+
+                continue;
+            }
+
+            if ($connection instanceof Connection) {
+                $connections[$id] = $connection;
+            }
+        }
+
+        return [
+            ...$failures,
+            ...$this->databases($connections, $target),
+            $this->guardedSession($target),
+            ...$this->guarded('mssql-rbac', $this->options->authManager, fn(): array => $this->rbac($target)),
+            ...$this->guarded('mysql-charset', 'tables', fn(): array => $this->charsets($connections, $target)),
+        ];
     }
 }

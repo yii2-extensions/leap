@@ -25,7 +25,7 @@ enum Status: string
     case Pass = 'pass';
 
     /**
-     * The check does not apply: its precondition does not hold, as the result states.
+     * The check did not run: it does not apply, or there is no console configuration to load, as the result states.
      */
     case Skipped = 'skipped';
 

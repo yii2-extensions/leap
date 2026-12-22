@@ -23,11 +23,13 @@ final readonly class Report
      * @param string $target Target Yii version, as given.
      * @param string $yiiVersion Yii version the application runs.
      * @param list<Result> $results Results in check order.
+     * @param bool $application Whether the checks that need the configured application ran.
      */
     public function __construct(
         public string $target,
         public string $yiiVersion,
         public array $results,
+        public bool $application = true,
     ) {}
 
     /**
@@ -55,7 +57,8 @@ final readonly class Report
     }
 
     /**
-     * Returns the report as a JSON document with the target, the Yii version, the counts and every result.
+     * Returns the report as a JSON document with the target, the Yii version, whether the configured application was
+     * checked, the counts and every result.
      */
     public function json(): string
     {
@@ -69,6 +72,7 @@ final readonly class Report
             [
                 'target' => $this->target,
                 'yii' => $this->yiiVersion,
+                'application' => $this->application,
                 'counts' => $this->counts(),
                 'results' => $results,
             ],

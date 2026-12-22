@@ -86,6 +86,32 @@ final class AliasCheckTest extends TestCase
         self::assertSame('undefined; used by c.x', $result->observed, 'Observed text.');
     }
 
+    public function testNpmAliasOutsideTheInstallDirectoryWarnsWithAFix(): void
+    {
+        self::assertEquals(
+            new Result(
+                'alias-npm',
+                '@npm',
+                Status::Warning,
+                'set by the application to /app/vendor/npm-asset, missing',
+                'an existing directory with the NPM packages of the asset bundles',
+                'point the @npm alias of the web and console configuration to node_modules in the application root, where '
+                . 'npm install puts the packages, before the switch; an asset bundle under @npm fails to publish otherwise.',
+                ['alias' => '@npm', 'path' => 'node_modules'],
+            ),
+            AliasCheck::npm('22.0', '/app/vendor/npm-asset', false, false, '/app'),
+            'Warning with the values of the alias.',
+        );
+    }
+
+    public function testNpmDefaultOutsideTheApplicationRootGivesNoFix(): void
+    {
+        $result = AliasCheck::npm('22.0', '/app/console/node_modules', false, true, '/app');
+
+        self::assertSame(Status::Warning, $result->status, 'The directory is missing.');
+        self::assertSame([], $result->fix, 'The application sets no alias to change.');
+    }
+
     public function testNpmExistingDirectoryPasses(): void
     {
         self::assertEquals(
@@ -97,7 +123,7 @@ final class AliasCheckTest extends TestCase
                 'an existing directory with the NPM packages of the asset bundles',
                 'none.',
             ),
-            AliasCheck::npm('22.0', '/app/node_modules', true, true),
+            AliasCheck::npm('22.0', '/app/node_modules', true, true, '/app'),
             'Pass.',
         );
     }
@@ -109,21 +135,23 @@ final class AliasCheckTest extends TestCase
                 'alias-npm',
                 '@npm',
                 Status::Warning,
-                'set by the application to /app/vendor/npm-asset, missing',
+                'set by the application to /app/node_modules, missing',
                 'an existing directory with the NPM packages of the asset bundles',
                 'install the NPM packages that the asset bundles use (npm install) there, or set the @npm alias, before '
                 . 'the switch; an asset bundle under @npm fails to publish otherwise.',
             ),
-            AliasCheck::npm('22.0', '/app/vendor/npm-asset', false, false),
-            'Warning.',
+            AliasCheck::npm('22.0', '/app/node_modules', false, false, '/app'),
+            'Only the packages are missing.',
         );
+        self::assertSame([], AliasCheck::npm('22.0', 'C:\app/node_modules', false, false, 'C:/app')->fix, 'Windows alias.');
+        self::assertSame([], AliasCheck::npm('22.0', 'C:/app/node_modules', false, false, 'C:\app')->fix, 'Windows root.');
     }
 
     public function testNpmSkippedFor2x(): void
     {
         self::assertEquals(
             Result::skipped('alias-npm', '@npm', 'the @npm change belongs to Yii 22.0'),
-            AliasCheck::npm('2.0.55', '/app/node_modules', false, true),
+            AliasCheck::npm('2.0.55', '/app/node_modules', false, true, '/app'),
             'Skipped.',
         );
     }

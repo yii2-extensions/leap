@@ -151,4 +151,42 @@ final class DatabaseCheckTest extends TestCase
             'Warning.',
         );
     }
+
+    public function testUnverifiedServerOfARemovedDriverFails(): void
+    {
+        self::assertEquals(
+            new Result(
+                'database',
+                'db',
+                Status::Fail,
+                'CUBRID, connection failed',
+                'MySQL, MariaDB, SQL Server, Oracle, PostgreSQL or SQLite',
+                'Yii 22.0 removed CUBRID support; move the data to another database engine before upgrading.',
+            ),
+            DatabaseCheck::unverified('db', 'cubrid', 'connection failed', '22.0'),
+            'No version of the server is supported.',
+        );
+    }
+
+    public function testUnverifiedServerWarns(): void
+    {
+        self::assertEquals(
+            new Result(
+                'database',
+                'db',
+                Status::Warning,
+                'connection failed',
+                'a reachable database server whose version Yii 22.0 supports',
+                'the server version was not verified: start the server or correct the connection configuration, and run '
+                . 'the check again before the switch to Yii 22.0.',
+            ),
+            DatabaseCheck::unverified('db', 'mysql', 'connection failed', '22.0'),
+            'Warning.',
+        );
+        self::assertSame(
+            Status::Warning,
+            DatabaseCheck::unverified('db', 'cubrid', 'connection failed', '2.0.56')->status,
+            'Yii 2.0.x supports CUBRID.',
+        );
+    }
 }

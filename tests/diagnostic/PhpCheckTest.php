@@ -59,7 +59,7 @@ final class PhpCheckTest extends TestCase
     public function testPlatformWithoutComposerJsonIsSkipped(): void
     {
         self::assertEquals(
-            Result::skipped('composer-platform', 'composer.json', 'no composer.json in the parent directory of the vendor path'),
+            Result::skipped('composer-platform', 'composer.json', 'no composer.json in the application root'),
             PhpCheck::platform('7.4', false, '22.0'),
             'Skipped.',
         );

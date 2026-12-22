@@ -17,8 +17,6 @@ use function version_compare;
 /**
  * Parses the Yii versions that {@see LeapSetList::upTo()} and the detection rules accept, so both address releases in
  * the same way.
- *
- * @internal
  */
 final class YiiVersion
 {
@@ -64,13 +62,19 @@ final class YiiVersion
 
         if (version_compare($version, '2.0.13.0', '<')) {
             throw new InvalidArgumentException(
-                sprintf('Expected a Yii version from the supported starting point "2.0.13", got "%s".', $yiiVersion),
+                sprintf(
+                    'Expected a Yii version from the supported starting point "2.0.13", got "%s".',
+                    $yiiVersion,
+                ),
             );
         }
 
         if (version_compare($version, '2.1.0.0-dev', '>=')) {
             throw new InvalidArgumentException(
-                sprintf('Expected a Yii 2.0.x or Yii 22.x version, got "%s".', $yiiVersion),
+                sprintf(
+                    'Expected a Yii 2.0.x or Yii 22.x version, got "%s".',
+                    $yiiVersion,
+                ),
             );
         }
 
@@ -91,7 +95,11 @@ final class YiiVersion
                 $matches,
             ) === 1
         ) {
-            return implode('.', array_pad(explode('.', $matches['numbers']), 4, '0')) . strtolower($matches['suffix'] ?? '');
+            return implode(
+                '.',
+                array_pad(explode('.', $matches['numbers']), 4, '0')
+            )
+            . strtolower($matches['suffix'] ?? '');
         }
 
         if (preg_match('/^v?(?<numbers>\d+(?:\.\d+){0,2})\.[x*]-dev$/i', $yiiVersion, $matches) === 1) {

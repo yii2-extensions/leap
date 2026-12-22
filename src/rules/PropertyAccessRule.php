@@ -78,14 +78,11 @@ final class PropertyAccessRule extends DetectionRule implements Rule
         while (true) {
             if ($parent instanceof ArrayDimFetch && $parent->var === $target) {
                 $target = $parent;
-            } elseif ($parent instanceof ArrayItem && $parent->value === $target) {
-                $list = ParentLinks::of($parent);
-
-                // An array item belongs to an array or `list()` expression.
-                if (!$list instanceof Expr) {
-                    return false;
-                }
-
+            } elseif (
+                $parent instanceof ArrayItem
+                && $parent->value === $target
+                && ($list = ParentLinks::of($parent)) instanceof Expr
+            ) {
                 $target = $list;
             } else {
                 break;

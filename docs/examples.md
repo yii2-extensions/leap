@@ -5,6 +5,35 @@ configuration from the [configuration guide](configuration.md). The rules write 
 `withImportNames()` to import them. The last sections show the findings of the detection rules for code that no set
 rewrites.
 
+## Upgrade the basic template to Yii 22.0
+
+The commands for an application created from `yiisoft/yii2-app-basic`, run from its root. `init` writes the
+configuration of the two tools, and `check` reports what the environment needs:
+
+```bash
+composer require --dev yii2-extensions/leap:^0.1@dev
+vendor/bin/leap init 22.0
+vendor/bin/leap check 22.0
+vendor/bin/phpstan analyse --configuration=phpstan-leap.neon --memory-limit=1G
+vendor/bin/rector process --dry-run
+vendor/bin/rector process
+```
+
+The template has no `autoload` section, because Yii 2.0.x finds `app\controllers\SiteController` through the `@app`
+alias. Yii 22.0 does not, and the check gives the rule (line shortened):
+
+```text
+[FAIL] composer-autoload app\: observed classes that only the Yii 2.0.x autoloader finds: 19, such as app\assets\AppAsset in assets/AppAsset.php; ...; add "app\\": "" to autoload.psr-4 in composer.json and run composer dump-autoload: ...
+```
+
+Add the rule to `composer.json`, install the NPM packages of the `npm-packages` results, raise the constraints as
+[Raising the Composer constraints](configuration.md#raising-the-composer-constraints) shows, and check again:
+
+```bash
+composer update --with-all-dependencies
+vendor/bin/leap check 22.0
+```
+
 ## Replace `Yii::trace()` with `Yii::debug()`
 
 Set: `LeapSetList::YII_2_0_14`, part of `DEPRECATIONS`. Yii 2.0.14 deprecates `trace()` in favor of `debug()`, which
@@ -820,7 +849,7 @@ Run the check in the deployment script of the release that switches to Yii 22.0;
 exit code `1`, and the JSON format keeps the details for the deployment log:
 
 ```bash
-php yii leap/check 22.0 --format=json > runtime/leap-check.json || exit 1
+vendor/bin/leap check 22.0 --env=prod --format=json > runtime/leap-check.json || exit 1
 ```
 
 A console application without the session component of the web application checks the web session table directly:

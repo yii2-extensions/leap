@@ -58,7 +58,7 @@ final class LeapControllerTest extends TestCase
             'Skipped checks are printed with the reason.',
         );
         self::assertStringEndsWith(
-            'Yii 2.0.56 to 2.0.56: 15 checks, 3 passed, 0 failed, 0 warnings, 2 info, 10 skipped.' . PHP_EOL,
+            'Yii 2.0.56 to 2.0.56: 18 checks, 3 passed, 0 failed, 0 warnings, 2 info, 13 skipped.' . PHP_EOL,
             $controller->output,
             'Summary line last.',
         );

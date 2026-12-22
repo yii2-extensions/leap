@@ -12,6 +12,7 @@
   application requires it.
 - [`composer/semver`](https://github.com/composer/semver) 3.4 or higher and the `pdo` extension, for the environment
   check; the command runs in the application's console, so the console needs PHP 8.3 or higher as well.
+- The `tokenizer` extension, which PHP enables by default, to read the application sources without running them.
 
 The package installs beside Yii 2.0.x from 2.0.13 and beside Yii 22.0. `LeapSetList::upTo()` returns the sets for any
 Yii release from 2.0.13, the supported starting point; applying the whole `LeapSetList::DEPRECATIONS` set requires Yii
@@ -20,8 +21,8 @@ Yii release from 2.0.13, the supported starting point; applying the whole `LeapS
 application requires it. `LeapSetList::PHP` needs `require.php` in the application's `composer.json`: the version it
 declares, not the PHP version that runs Rector, limits the rules the set applies. The detection rules run in PHPStan
 once a PHPStan configuration includes `vendor/yii2-extensions/leap/extension.neon`; `phpstan/extension-installer` does
-not include it, see the [configuration guide](configuration.md#enabling-the-detection). The environment check runs once
-the console configuration registers its controller, see
+not include it, see the [configuration guide](configuration.md#enabling-the-detection). The environment check runs with
+`vendor/bin/leap check`, or as `php yii leap/check` once the console configuration registers its controller, see
 [Checking the environment](configuration.md#checking-the-environment).
 
 ## Installation
@@ -33,5 +34,12 @@ composer require --dev yii2-extensions/leap:^0.1@dev
 ```
 
 The application must explicitly allow the `0.1.x` development branch, as shown in the command above.
+
+Composer installs the command `vendor/bin/leap`. Run it from the root of the application to write `rector.php` and
+`phpstan-leap.neon`, then continue with [Generating the configuration](configuration.md#generating-the-configuration):
+
+```bash
+vendor/bin/leap init 22.0
+```
 
 [Back to documentation](../README.md#documentation)
