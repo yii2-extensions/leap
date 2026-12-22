@@ -16,6 +16,7 @@ use function is_file;
 use function is_readable;
 use function is_string;
 use function json_decode;
+use function realpath;
 
 use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
@@ -23,8 +24,8 @@ use const JSON_THROW_ON_ERROR;
 /**
  * Reads the Composer metadata of an application: the packages that Composer installed and the root `composer.json`.
  *
- * Reads `vendor/composer/installed.json` (the Composer 2 object and the Composer 1 list) and the `composer.json` of the
- * parent directory of the vendor path; it never runs Composer.
+ * Reads `vendor/composer/installed.json` (the Composer 2 object and the Composer 1 list) and the `composer.json` of
+ * {@see directory()}; it never runs Composer.
  */
 final class ComposerMetadata
 {
@@ -37,7 +38,7 @@ final class ComposerMetadata
     public static function development(string $vendorPath): array
     {
         $installed = self::read(self::installedPath($vendorPath))['dev-package-names'] ?? [];
-        $root = self::read(dirname($vendorPath) . DIRECTORY_SEPARATOR . 'composer.json')['require-dev'] ?? [];
+        $root = self::read(self::rootPath($vendorPath))['require-dev'] ?? [];
 
         return array_values(
             array_filter(
@@ -48,6 +49,29 @@ final class ComposerMetadata
                 is_string(...),
             ),
         );
+    }
+
+    /**
+     * Returns the root directory of the application: the one above the vendor path that Composer 2 records as the root
+     * package, or else the parent directory. They differ for a nested `config.vendor-dir`, such as `lib/vendor`.
+     */
+    public static function directory(string $vendorPath): string
+    {
+        $parent = dirname($vendorPath);
+        $root = self::recordedRoot($vendorPath);
+        $directory = $parent;
+
+        while ($root !== null && realpath($directory) !== $root) {
+            $above = dirname($directory);
+
+            if ($above === $directory) {
+                return $parent;
+            }
+
+            $directory = $above;
+        }
+
+        return $directory;
     }
 
     /**
@@ -83,7 +107,7 @@ final class ComposerMetadata
      */
     public static function root(string $vendorPath): array|null
     {
-        $data = self::read(dirname($vendorPath) . DIRECTORY_SEPARATOR . 'composer.json');
+        $data = self::read(self::rootPath($vendorPath));
 
         if ($data === null) {
             return null;
@@ -170,5 +194,24 @@ final class ComposerMetadata
         }
 
         return is_array($data) ? $data : null;
+    }
+
+    /**
+     * Returns the canonical root directory that `vendor/composer/installed.php` records, or `null` without one.
+     */
+    private static function recordedRoot(string $vendorPath): string|null
+    {
+        $path = $vendorPath . DIRECTORY_SEPARATOR . 'composer' . DIRECTORY_SEPARATOR . 'installed.php';
+        $installed = is_file($path) ? require $path : null;
+        $root = is_array($installed) ? $installed['root'] ?? null : null;
+        $directory = is_array($root) ? $root['install_path'] ?? null : null;
+        $canonical = is_string($directory) ? realpath($directory) : false;
+
+        return $canonical === false ? null : $canonical;
+    }
+
+    private static function rootPath(string $vendorPath): string
+    {
+        return self::directory($vendorPath) . DIRECTORY_SEPARATOR . 'composer.json';
     }
 }

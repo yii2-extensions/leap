@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii\leap\tests\diagnostic;
 
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use yii\leap\diagnostic\ComposerMetadata;
 use yii\leap\tests\support\TemporaryApplication;
@@ -23,6 +24,8 @@ use function unlink;
 
 /**
  * Unit tests for {@see ComposerMetadata}, on fixture vendor directories.
+ *
+ * {@see ComposerMetadataProvider} for test case data providers.
  */
 final class ComposerMetadataTest extends TestCase
 {
@@ -43,6 +46,36 @@ final class ComposerMetadataTest extends TestCase
             self::assertSame(['c/c', 'b/b', 'b/b'], ComposerMetadata::development("$root/vendor"), 'Both sources.');
             self::assertSame([], ComposerMetadata::development("$root/other/vendor"), 'Unusable values.');
             self::assertSame([], ComposerMetadata::development("$root/missing/vendor"), 'No files.');
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+    }
+
+    public function testDirectoryAndRootOfANestedVendorDirectory(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                'composer.json' => '{"name": "app/nested", "require-dev": {"b/b": "*"}, "config": {"platform": {"php": "8.2.0"}}}',
+                'lib/vendor/composer/installed.php' => "<?php return ['root' => ['install_path' => __DIR__ . '/../../../']];",
+            ],
+        );
+
+        try {
+            self::assertSame($root, ComposerMetadata::directory("$root/lib/vendor"), 'Root package.');
+            self::assertSame('8.2.0', ComposerMetadata::root("$root/lib/vendor")['platform'] ?? null, 'Platform.');
+            self::assertSame(['b/b'], ComposerMetadata::development("$root/lib/vendor"), 'Development packages.');
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+    }
+
+    #[DataProviderExternal(ComposerMetadataProvider::class, 'unusableRoots')]
+    public function testDirectoryWithoutAUsableRootIsTheParent(string $installed): void
+    {
+        $root = TemporaryApplication::create(['lib/vendor/composer/installed.php' => $installed]);
+
+        try {
+            self::assertSame("$root/lib", ComposerMetadata::directory("$root/lib/vendor"), 'Parent directory.');
         } finally {
             TemporaryApplication::remove($root);
         }

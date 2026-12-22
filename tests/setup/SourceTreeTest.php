@@ -39,7 +39,7 @@ final class SourceTreeTest extends TestCase
         }
 
         self::assertSame($paths, $tree->paths, 'Paths.');
-        self::assertSame($excluded, $tree->excluded, 'Excluded directories.');
+        self::assertSame($excluded, $tree->excluded, 'Excluded paths.');
         self::assertSame($sources, $tree->files, 'PHP files.');
     }
 

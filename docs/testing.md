@@ -240,7 +240,8 @@ away from the Rector and PHPStan tests.
 `tests/setup/` and `tests/console/CommandLineTest.php` cover `vendor/bin/leap`. They create their applications in the
 temporary directory (`tests/support/TemporaryApplication.php`), because Git ignores directories such as `vendor` and
 `runtime` that the detection of the sources must see. The checks whose failure blocks the upgrade are listed only in
-`src/diagnostic/Result.php`; add a case to `tests/diagnostic/ReportProvider.php` with a new check. `bin/leap` itself only locates the autoloader; no test runs it.
+`src/diagnostic/Result.php`; add a case to `tests/diagnostic/ReportProvider.php` with a new check. `bin/leap` itself
+only locates the autoloader; no test runs it.
 
 ## Yii 22.0 package data
 

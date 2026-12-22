@@ -11,6 +11,9 @@ use yii\leap\diagnostic\ApplicationSources;
 use yii\leap\tests\support\TemporaryApplication;
 use yii\leap\tests\support\yii\YiiApplication;
 
+use function array_column;
+use function array_keys;
+
 /**
  * Tests for {@see ApplicationSources} with the aliases of a Yii 2.0.56 console application.
  */
@@ -40,6 +43,27 @@ final class ApplicationSourcesTest extends TestCase
         );
 
         self::assertSame([], (new ApplicationSources("$this->root/vendor"))->aliasNamespaces(false), 'PSR-4, PSR-0 and class map.');
+    }
+
+    public function testClassesThatComposerLoads(): void
+    {
+        $this->create(
+            [
+                'vendor/composer/autoload_psr4.php' => '<?php return [];',
+                'vendor/composer/autoload_files.php' => "<?php return ['a' => dirname(__DIR__) . '/../shared/lib/Tool.php', 'b' => dirname(__DIR__, 2) . '/controllers/SiteController.php'];",
+            ],
+        );
+
+        self::assertSame(
+            ['app\\'],
+            array_keys((new ApplicationSources("$this->root/vendor"))->aliasNamespaces(false) ?? []),
+            'Namespaces.',
+        );
+        self::assertSame(
+            [['models/User.php' => 'app\models\User']],
+            array_column((new ApplicationSources("$this->root/vendor"))->aliasNamespaces(false) ?? [], 'classes'),
+            'Classes of the files that autoload.files does not name.',
+        );
     }
 
     public function testClassesThatOnlyAliasesFind(): void
@@ -93,6 +117,22 @@ final class ApplicationSourcesTest extends TestCase
             ['app\controllers', 'app\models', 'app\other', 'b\b', 'my\shared', 'yii\helpers\Html', 'yii\web\View'],
             (new ApplicationSources("$this->root/vendor"))->names(),
             'Sorted and unique.',
+        );
+    }
+
+    public function testNestedVendorDirectory(): void
+    {
+        $this->create(
+            [
+                'lib/packages/composer/installed.php' => "<?php return ['root' => ['install_path' => __DIR__ . '/../../../']];",
+                'lib/packages/A.php' => '<?php c\c;',
+            ],
+        );
+
+        self::assertSame(
+            ['app\controllers', 'app\models', 'app\other', 'my\shared'],
+            (new ApplicationSources("$this->root/lib/packages"))->names(),
+            'Sources of the application, without the packages.',
         );
     }
 

@@ -20,7 +20,7 @@ final class PhpCheck
             return Result::skipped(
                 'composer-platform',
                 'composer.json',
-                'no composer.json in the parent directory of the vendor path',
+                'no composer.json in the application root',
             );
         }
 

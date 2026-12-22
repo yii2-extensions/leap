@@ -13,7 +13,6 @@ use function array_map;
 use function file_get_contents;
 use function implode;
 use function is_file;
-use function preg_match;
 use function str_replace;
 use function str_starts_with;
 use function strlen;
@@ -41,7 +40,7 @@ final readonly class Setup
      * @param string|null $current Installed Yii version, or `null` when it is not one that leap knows.
      * @param string $vendor Composer vendor directory, relative to the application root.
      * @param list<string> $paths Source directories and files, relative to the application root.
-     * @param list<string> $excluded Directories below `$paths` that are not sources.
+     * @param list<string> $excluded Directories and files below `$paths` that are not sources.
      * @param list<string> $stubs Files below `$paths` that redeclare a framework class for IDE autocompletion.
      */
     private function __construct(
@@ -150,11 +149,11 @@ final readonly class Setup
     }
 
     /**
-     * Returns a path as a NEON scalar, quoted when it holds a character with a meaning in NEON.
+     * Returns a path as a NEON string, quoted because NEON reads names such as `2026` or `null` as another type.
      */
     private static function neon(string $path): string
     {
-        return preg_match('~^[\w./-]+$~', $path) === 1 ? $path : "'" . str_replace(['%', "'"], ['%%', "''"], $path) . "'";
+        return "'" . str_replace(['%', "'"], ['%%', "''"], $path) . "'";
     }
 
     /**

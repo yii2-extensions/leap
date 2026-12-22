@@ -7,7 +7,7 @@ namespace yii\leap\tests\setup;
 /**
  * Data provider for {@see SourceTreeTest} test cases.
  *
- * Provides application layouts: `composer.json`, files, and the expected paths, excluded directories and PHP files.
+ * Provides application layouts: `composer.json`, files, and the expected paths, excluded paths and PHP files.
  */
 final class SourceTreeProvider
 {
@@ -71,6 +71,52 @@ final class SourceTreeProvider
                 ['src'],
                 ['src/vendor'],
                 ['src/runtime/A.php'],
+            ],
+            'declared paths below excluded directories' => [
+                '{"autoload": {"psr-4": {"g\\\\": "src/runtime/build/generated", "w\\\\": "src/web/widgets"}, "files": ["src/runtime/keep.php"]}}',
+                [
+                    'src/A.php',
+                    'src/runtime/build/generated/G.php',
+                    'src/runtime/build/generated/deep/H.php',
+                    'src/runtime/build/other/O.php',
+                    'src/runtime/cache/C.php',
+                    'src/runtime/keep.php',
+                    'src/runtime/log.txt',
+                    'src/runtime/state.php',
+                    'src/web/index.php',
+                    'src/web/widgets/W.php',
+                ],
+                ['src'],
+                ['src/runtime/build/other', 'src/runtime/cache', 'src/runtime/state.php', 'src/web/index.php'],
+                [
+                    'src/A.php',
+                    'src/runtime/build/generated/G.php',
+                    'src/runtime/build/generated/deep/H.php',
+                    'src/runtime/keep.php',
+                    'src/web/widgets/W.php',
+                ],
+            ],
+            'declared path that does not exist' => [
+                '{"autoload": {"psr-4": {"g\\\\": "src/runtime/generated"}}}',
+                ['src/A.php', 'src/runtime/cache/C.php'],
+                ['src'],
+                ['src/runtime'],
+                ['src/A.php'],
+            ],
+            'declared hidden paths' => [
+                '{"autoload": {"psr-4": {"g\\\\": "src/.gen", "d\\\\": "src/.gen/deep", "h\\\\": ".hidden/src"}}}',
+                ['.hidden/src/H.php', '.hidden/B.php', 'src/.gen/G.php', 'src/.gen/deep/D.php', 'src/.other/O.php', 'src/A.php'],
+                ['.hidden/src', 'src', 'src/.gen'],
+                [],
+                ['.hidden/src/H.php', 'src/A.php', 'src/.gen/G.php', 'src/.gen/deep/D.php'],
+            ],
+            'declared path inside the vendor directory' => [
+                '{"autoload": {"classmap": ["lib/packages/legacy"]}}',
+                ['lib/A.php', 'lib/packages/legacy/L.php'],
+                ['lib'],
+                ['lib/packages'],
+                ['lib/A.php'],
+                'lib/packages',
             ],
             'vendor directory with another name' => [
                 '{"autoload": {"classmap": ["lib/packages"]}}',

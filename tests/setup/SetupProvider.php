@@ -24,6 +24,8 @@ final class SetupProvider
                     ...TemporaryApplication::composer([], ['vendor/other' => '1.0.0', 'yiisoft/yii2' => '2.0.56']),
                     'config/__autocomplete.php' => '<?php class Yii {}',
                     'config/web.php' => '<?php return [];',
+                    '2026/A.php' => '<?php',
+                    'null/A.php' => '<?php',
                     "it's 100%/A.php" => '<?php',
                     'my site/A.php' => '<?php',
                     'site/runtime/x.php' => '<?php',
@@ -41,9 +43,11 @@ final class SetupProvider
                 $config = RectorConfig::configure()
                     ->withPaths(
                         [
+                            __DIR__ . '/2026',
                             __DIR__ . '/config',
                             __DIR__ . '/it\'s 100%',
                             __DIR__ . '/my site',
+                            __DIR__ . '/null',
                             __DIR__ . '/site',
                         ],
                     )
@@ -62,20 +66,22 @@ final class SetupProvider
                 PHP,
                 <<<'NEON'
                 includes:
-                    - vendor/yii2-extensions/leap/extension.neon
+                    - 'vendor/yii2-extensions/leap/extension.neon'
 
                 parameters:
                     customRulesetUsed: true
                     paths:
-                        - config
+                        - '2026'
+                        - 'config'
                         - 'it''s 100%%'
                         - 'my site'
-                        - site
+                        - 'null'
+                        - 'site'
                     excludePaths:
-                        - site/runtime
-                        - config/__autocomplete.php
+                        - 'site/runtime'
+                        - 'config/__autocomplete.php'
                     bootstrapFiles:
-                        - vendor/yiisoft/yii2/Yii.php
+                        - 'vendor/yiisoft/yii2/Yii.php'
                     leap:
                         targetYii: '22.0'
                         currentYii: '2.0.56'
@@ -108,14 +114,14 @@ final class SetupProvider
                 PHP,
                 <<<'NEON'
                 includes:
-                    - vendor/yii2-extensions/leap/extension.neon
+                    - 'vendor/yii2-extensions/leap/extension.neon'
 
                 parameters:
                     customRulesetUsed: true
                     paths:
-                        - src
+                        - 'src'
                     bootstrapFiles:
-                        - vendor/yiisoft/yii2/Yii.php
+                        - 'vendor/yiisoft/yii2/Yii.php'
                     leap:
                         targetYii: '2.0.36'
 

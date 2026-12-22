@@ -27,6 +27,10 @@ sections of `composer.json` name. These are left out at every level, unless `com
 - hidden directories, and directories named `vendor`, `node_modules` or `runtime`;
 - web roots: a directory named `web`, `public`, `public_html`, `www` or `htdocs` that holds an `index.php`.
 
+When `composer.json` names a path inside one of them, such as `src/runtime/generated`, only the rest of that directory
+is left out: `init` lists what it holds at that moment, so run it again with `--overwrite` when it holds other files
+later.
+
 PHP files in the application root are left out too. In both files, `init` also excludes the files that declare `Yii`, or
 another framework class, without a parent class, such as `config/__autocomplete.php` of the basic template. They exist
 for IDE autocompletion, but PHPStan reads them in place of the framework class and then misses calls such as
@@ -1095,9 +1099,9 @@ A result whose action a tool can apply also has `fix`:
 | `npm-packages`       | `package` and `constraint` for `npm install`                                        |
 | `alias-npm`          | `alias` to set, and its `path`, relative to the application root                    |
 
-The `alias-npm` fix is `{"alias": "@npm", "path": "node_modules"}`. The template sets the alias in both
-`config/web.php` and `config/console.php`; the check reads only the console configuration, so change both. There is no
-`fix` when the alias is already right and only the packages are missing.
+The `alias-npm` fix is `{"alias": "@npm", "path": "node_modules"}`. The template sets the alias in both `config/web.php`
+and `config/console.php`; the check reads only the console configuration, so change both. There is no `fix` when the
+alias is already right and only the packages are missing.
 
 ### Raising the Composer constraints
 
@@ -1132,9 +1136,9 @@ composer update --with-all-dependencies
 
 The result with `optional` set is `yiisoft/yii2-jquery`, for applications that keep the client scripts of Yii 2.0.x.
 
-For a Yii 2.0.x target, the check names only `yiisoft/yii2`, with the target itself as the constraint, such as
-`2.0.56`: Composer resolves the extensions with it. When the installed version already reaches the target, no result
-names the framework. Composer refuses a release with a known security advisory, so an older target can fail to install.
+For a Yii 2.0.x target, the check names only `yiisoft/yii2`, with the target itself as the constraint, such as `2.0.56`:
+Composer resolves the extensions with it. When the installed version already reaches the target, no result names the
+framework. Composer refuses a release with a known security advisory, so an older target can fail to install.
 
 ### Checks
 

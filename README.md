@@ -232,9 +232,9 @@ Yii 2.0.56 to 22.0: 20 checks, 6 passed, 7 failed, 2 warnings, 1 info, 4 skipped
 ```
 
 The command only reads, prints one line per check (or JSON with `--format=json`, which also tells whether a finding
-blocks the upgrade) and exits with `1` when a check fails, so it can gate a deployment. On SQL Server, the two migrations of the package change the session column and the RBAC
-foreign keys as Yii 22.0 requires; run them with Yii's `migrate` command at the switch. Detect, rewrite, detect again,
-check the environment, then switch: the
+blocks the upgrade) and exits with `1` when a check fails, so it can gate a deployment. On SQL Server, the two
+migrations of the package change the session column and the RBAC foreign keys as Yii 22.0 requires; run them with Yii's
+`migrate` command at the switch. Detect, rewrite, detect again, check the environment, then switch: the
 [configuration guide](https://github.com/yii2-extensions/leap/blob/main/docs/configuration.md#checking-the-environment)
 describes every check, its options and the migrations.
 

@@ -35,6 +35,37 @@ final class SourceFileTest extends TestCase
         );
     }
 
+    public function testGroupImportsWithTheirPrefix(): void
+    {
+        $file = SourceFile::parse(
+            <<<'PHP'
+            <?php
+            use yii\{BaseYii, web\View as Page, helpers\Html};
+            use \yii\widgets\{
+                Pjax,
+                MaskedInput as Mask, // the alias is not a name
+                function run,
+            };
+            use other\Name;
+            foo(Local, Other);
+            PHP,
+        );
+
+        self::assertSame(
+            [
+                'yii\BaseYii',
+                'yii\web\View',
+                'yii\helpers\Html',
+                'yii\widgets',
+                'yii\widgets\Pjax',
+                'yii\widgets\MaskedInput',
+                'other\Name',
+            ],
+            $file->names,
+            'The prefix ends with the group.',
+        );
+    }
+
     public function testNamespacesOfOneSegmentBlocksAndTheGlobalNamespace(): void
     {
         self::assertSame(['Yii' => false], SourceFile::parse('<?php class Yii {}')->classes, 'Global class.');

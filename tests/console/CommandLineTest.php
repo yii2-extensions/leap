@@ -159,6 +159,7 @@ final class CommandLineTest extends TestCase
 
             self::assertSame(0, $this->command(__DIR__, __DIR__)->run([$command]), 'Success.');
             self::assertStringStartsWith('Usage, from the root of the application:', $this->output, 'Usage.');
+            self::assertStringEndsWith("\n                           --authManager name the components to inspect.\n", $this->output, 'Last lines.');
         }
     }
 

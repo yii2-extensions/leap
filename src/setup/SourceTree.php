@@ -6,6 +6,7 @@ namespace yii\leap\setup;
 
 use function array_unique;
 use function basename;
+use function file_exists;
 use function file_get_contents;
 use function in_array;
 use function is_array;
@@ -18,9 +19,11 @@ use function json_decode;
 use function rtrim;
 use function scandir;
 use function sort;
+use function str_contains;
 use function str_ends_with;
 use function str_replace;
 use function str_starts_with;
+use function strlen;
 use function substr;
 
 /**
@@ -29,8 +32,8 @@ use function substr;
  * The sources are every top-level directory that holds a PHP file, and every path that the `autoload` and
  * `autoload-dev` sections of the root `composer.json` name. Hidden directories, `node_modules`, `runtime` and `vendor`
  * directories and web roots (a directory named `htdocs`, `public`, `public_html`, `web` or `www` that holds an
- * `index.php`) are left out at every level, unless `composer.json` names them. PHP files in the application root are
- * left out too.
+ * `index.php`) are left out at every level, unless `composer.json` names them; when it names a path inside one, only the
+ * rest of that directory is left out. PHP files in the application root are left out too.
  *
  * All paths are relative to the application root and use `/`.
  */
@@ -41,8 +44,9 @@ final readonly class SourceTree
     private const array WEB_ROOT_NAMES = ['htdocs', 'public', 'public_html', 'web', 'www'];
 
     /**
-     * @param list<string> $paths Source directories and files, none inside another.
-     * @param list<string> $excluded Directories below `$paths` that are not sources.
+     * @param list<string> $paths Source directories and files, none inside another unless a hidden directory, which
+     * Rector and PHPStan do not enter, separates them.
+     * @param list<string> $excluded Directories and files below `$paths` that are not sources.
      * @param list<string> $files Readable PHP files below `$paths`.
      */
     private function __construct(public array $paths, public array $excluded, public array $files) {}
@@ -88,7 +92,7 @@ final readonly class SourceTree
     }
 
     /**
-     * Returns the paths that `composer.json` autoloads, whether they exist or not. The root itself is not one of them:
+     * Returns the paths that `composer.json` autoloads and that exist. The root itself is not one of them:
      * its directories are found by their content.
      *
      * @return list<string>
@@ -110,7 +114,7 @@ final readonly class SourceTree
                     foreach (is_array($rule) ? $rule : [$rule] as $path) {
                         $path = is_string($path) ? self::normalize($path) : '';
 
-                        if ($path !== '') {
+                        if ($path !== '' && file_exists("$root/$path")) {
                             $paths[] = $path;
                         }
                     }
@@ -143,39 +147,61 @@ final readonly class SourceTree
     }
 
     /**
-     * Returns the PHP files below `$directory` and appends the directories it leaves out to `$excluded`. Symbolic links
-     * to directories are not followed.
+     * Returns the PHP files below `$directory` and appends the paths it leaves out to `$excluded`. Symbolic links to
+     * directories are not followed.
      *
+     * @param bool $declaredOnly Whether only the paths of `$declared` are sources.
      * @param list<string> $declared
      * @param list<string> $excluded
      *
      * @return list<string>
      */
-    private static function files(string $root, string $directory, string $vendor, array $declared, array &$excluded): array
-    {
+    private static function files(
+        string $root,
+        string $directory,
+        string $vendor,
+        array $declared,
+        array &$excluded,
+        bool $declaredOnly = false,
+    ): array {
         $files = [];
 
         foreach (self::entries("$root/$directory") as $entry) {
             $path = "$directory/$entry";
 
-            if (is_dir("$root/$path")) {
-                if (is_link("$root/$path")) {
-                    continue;
-                }
+            $isDirectory = is_dir("$root/$path");
 
-                if (self::isExcluded($root, $path, $vendor, $declared)) {
-                    $excluded[] = $path;
+            if ($isDirectory ? is_link("$root/$path") : !str_ends_with($entry, '.php') || !is_readable("$root/$path")) {
+                continue;
+            }
 
-                    continue;
-                }
+            $isExcluded = $declaredOnly && !in_array($path, $declared, true)
+                || self::isExcluded($root, $path, $vendor, $declared);
 
-                $files = [...$files, ...self::files($root, $path, $vendor, $declared, $excluded)];
-            } elseif (str_ends_with($entry, '.php') && is_readable("$root/$path")) {
+            if ($isExcluded && ($path === $vendor || !self::holdsAny($path, $declared))) {
+                $excluded[] = $path;
+            } elseif ($isDirectory) {
+                $files = [...$files, ...self::files($root, $path, $vendor, $declared, $excluded, $isExcluded)];
+            } else {
                 $files[] = $path;
             }
         }
 
         return $files;
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    private static function holdsAny(string $directory, array $paths): bool
+    {
+        foreach ($paths as $path) {
+            if (str_starts_with($path, "$directory/")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -196,12 +222,14 @@ final readonly class SourceTree
     }
 
     /**
+     * Returns whether the scan of a directory of `$directories` reaches `$path`; it does not enter hidden directories.
+     *
      * @param list<string> $directories
      */
     private static function isInside(string $path, array $directories): bool
     {
         foreach ($directories as $directory) {
-            if (str_starts_with($path, "$directory/")) {
+            if (str_starts_with($path, "$directory/") && !str_contains(substr($path, strlen($directory)), '/.')) {
                 return true;
             }
         }

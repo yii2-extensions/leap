@@ -11,13 +11,13 @@ use yii\leap\setup\SourceTree;
 
 use function array_keys;
 use function array_unique;
-use function basename;
-use function dirname;
 use function explode;
 use function file_get_contents;
+use function in_array;
 use function is_array;
 use function is_file;
 use function is_string;
+use function ltrim;
 use function realpath;
 use function sort;
 use function str_replace;
@@ -26,7 +26,7 @@ use function substr;
 
 /**
  * Reads what the environment check needs from the PHP sources of an application, those that {@see SourceTree} finds in
- * the parent directory of the vendor path. It never loads an application class.
+ * {@see ComposerMetadata::directory()}. It never loads an application class.
  */
 final readonly class ApplicationSources
 {
@@ -42,11 +42,12 @@ final readonly class ApplicationSources
     public function __construct(string $vendorPath)
     {
         $this->vendorPath = str_replace('\\', '/', $vendorPath);
-        $this->root = dirname($this->vendorPath);
+        $this->root = ComposerMetadata::directory($this->vendorPath);
+        $vendor = ltrim(substr($this->vendorPath, strlen($this->root)), '/');
 
         $files = [];
 
-        foreach (SourceTree::scan($this->root, basename($this->vendorPath))->files as $file) {
+        foreach (SourceTree::scan($this->root, $vendor)->files as $file) {
             $files[$file] = SourceFile::parse((string) file_get_contents("$this->root/$file"));
         }
 
@@ -71,9 +72,14 @@ final readonly class ApplicationSources
             return null;
         }
 
+        $loaded = $this->loadedFiles();
         $namespaces = [];
 
         foreach ($this->files as $file => $source) {
+            if (in_array(realpath("$this->root/$file"), $loaded, true)) {
+                continue;
+            }
+
             foreach (array_keys($source->classes) as $class) {
                 $alias = $this->alias(
                     str_replace('\\', '/', $class) . '.php',
@@ -176,6 +182,25 @@ final readonly class ApplicationSources
         $loader->addClassMap($this->classMap());
 
         return $loader;
+    }
+
+    /**
+     * Returns the canonical paths of the files that Composer loads with its autoloader, from the `autoload.files`
+     * rules; `false` for a file that does not exist.
+     *
+     * @return list<false|string>
+     */
+    private function loadedFiles(): array
+    {
+        $loaded = [];
+
+        foreach ($this->rules('autoload_files') ?? [] as $files) {
+            foreach ($files as $file) {
+                $loaded[] = realpath($file);
+            }
+        }
+
+        return $loaded;
     }
 
     /**

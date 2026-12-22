@@ -40,23 +40,23 @@ final readonly class CommandLine
      */
     private const string CONFIG = 'config/console.php';
 
-    private const string USAGE = <<<'TEXT'
-        Usage, from the root of the application:
-
-          leap init <target> [--overwrite]
-              Writes rector.php and phpstan-leap.neon for the upgrade to the Yii version <target>, such as 22.0.
-              A file that exists is kept.
-              --overwrite          Replaces the files that exist.
-
-          leap check <target> [--config=<file>] [--env=<name>] [options of leap/check]
-              Checks the environment of the application against <target>, as `php yii leap/check` does.
-              --config=<file>      Console configuration of the application; config/console.php by default. Without
-                                   that default file, the checks of the application components are skipped.
-              --env=<name>         Value of YII_ENV; dev by default. YII_DEBUG is false for prod and true otherwise.
-              --format=text|json   Output format; text by default. --session, --sessionTable, --sessionDb and
-                                   --authManager name the components to inspect.
-
-        TEXT;
+    private const array USAGE = [
+        'Usage, from the root of the application:',
+        '',
+        '  leap init <target> [--overwrite]',
+        '      Writes rector.php and phpstan-leap.neon for the upgrade to the Yii version <target>, such as 22.0.',
+        '      A file that exists is kept.',
+        '      --overwrite          Replaces the files that exist.',
+        '',
+        '  leap check <target> [--config=<file>] [--env=<name>] [options of leap/check]',
+        '      Checks the environment of the application against <target>, as `php yii leap/check` does.',
+        '      --config=<file>      Console configuration of the application; config/console.php by default. Without',
+        '                           that default file, the checks of the application components are skipped.',
+        '      --env=<name>         Value of YII_ENV; dev by default. YII_DEBUG is false for prod and true otherwise.',
+        '      --format=text|json   Output format; text by default. --session, --sessionTable, --sessionDb and',
+        '                           --authManager name the components to inspect.',
+        '',
+    ];
 
     /**
      * @param string $root Application root.
@@ -166,7 +166,7 @@ final readonly class CommandLine
 
     private function help(): int
     {
-        ($this->output)(self::USAGE);
+        ($this->output)(implode("\n", self::USAGE));
 
         return ExitCode::OK;
     }

@@ -32,7 +32,6 @@ use yii\web\DbSession;
 use function array_keys;
 use function array_merge;
 use function array_search;
-use function dirname;
 use function in_array;
 use function is_a;
 use function is_array;
@@ -185,7 +184,7 @@ final readonly class Diagnostic
                         $npmDirectory,
                         is_dir($npmDirectory),
                         $npmFramework,
-                        dirname($vendor),
+                        ComposerMetadata::directory($vendor),
                     ),
                 ],
             ),
