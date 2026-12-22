@@ -26,6 +26,8 @@ use function str_starts_with;
 use function strlen;
 use function substr;
 
+use const SCANDIR_SORT_DESCENDING;
+
 /**
  * Finds the PHP sources of an application.
  *
@@ -40,7 +42,6 @@ use function substr;
 final readonly class SourceTree
 {
     private const array DEPENDENCY_NAMES = ['node_modules', 'runtime', 'vendor'];
-
     private const array WEB_ROOT_NAMES = ['htdocs', 'public', 'public_html', 'web', 'www'];
 
     /**
@@ -59,6 +60,7 @@ final readonly class SourceTree
     public static function scan(string $root, string $vendor): self
     {
         $declared = self::declaredPaths($root);
+
         $candidates = $declared;
 
         foreach (self::entries($root) as $entry) {
@@ -69,6 +71,7 @@ final readonly class SourceTree
 
         $candidates = array_unique($candidates);
         sort($candidates);
+
         $paths = [];
         $excluded = [];
         $files = [];
@@ -79,6 +82,7 @@ final readonly class SourceTree
             }
 
             $skipped = [];
+
             $found = is_file("$root/$candidate") ? [$candidate] : self::files($root, $candidate, $vendor, $declared, $skipped);
 
             if ($found !== []) {
@@ -102,6 +106,7 @@ final readonly class SourceTree
         $composer = is_file("$root/composer.json")
             ? json_decode((string) file_get_contents("$root/composer.json"), true)
             : null;
+
         $paths = [];
 
         foreach (['autoload', 'autoload-dev'] as $section) {
@@ -132,7 +137,9 @@ final readonly class SourceTree
      */
     private static function entries(string $directory): array
     {
-        $names = is_readable($directory) ? scandir($directory) : false;
+        // scandir() orders by the locale and sort() does not: the reverse listing keeps one from passing for the other.
+        $names = is_readable($directory) ? scandir($directory, SCANDIR_SORT_DESCENDING) : false;
+
         $entries = [];
 
         foreach ($names === false ? [] : $names as $entry) {
@@ -181,7 +188,10 @@ final readonly class SourceTree
             if ($isExcluded && ($path === $vendor || !self::holdsAny($path, $declared))) {
                 $excluded[] = $path;
             } elseif ($isDirectory) {
-                $files = [...$files, ...self::files($root, $path, $vendor, $declared, $excluded, $isExcluded)];
+                $files = [
+                    ...$files,
+                    ...self::files($root, $path, $vendor, $declared, $excluded, $isExcluded),
+                ];
             } else {
                 $files[] = $path;
             }
@@ -248,6 +258,8 @@ final readonly class SourceTree
             $path = substr($path, 2);
         }
 
-        return $path === '.' ? '' : $path;
+        return $path === '.'
+            ? ''
+            : $path;
     }
 }
