@@ -47,7 +47,35 @@ composer require --dev yii2-extensions/leap:^0.1@dev
 
 ### Basic usage
 
-Register the sets of the Yii release the application upgrades to in its `rector.php`, choosing paths that exist in your
+From the root of the application, write its Rector and PHPStan configuration for the Yii release it upgrades to:
+
+```bash
+vendor/bin/leap init 22.0
+```
+
+```text
+Created rector.php
+Created phpstan-leap.neon
+Sources: assets, commands, config, controllers, mail, models, tests, views, widgets
+Left out, redeclares a framework class: config/__autocomplete.php
+```
+
+Then check the environment, read what needs a manual change, preview the rewrites and apply them:
+
+```bash
+vendor/bin/leap check 22.0
+vendor/bin/phpstan analyse --configuration=phpstan-leap.neon --memory-limit=1G
+vendor/bin/rector process --dry-run
+vendor/bin/rector process
+```
+
+`init` keeps an existing file unless `--overwrite` is passed, and `leap` never runs Rector, PHPStan or Composer. The
+[configuration guide](https://github.com/yii2-extensions/leap/blob/main/docs/configuration.md#generating-the-configuration)
+explains which directories `init` picks.
+
+### Manual configuration
+
+Instead of `init`, register the sets of the Yii release in a `rector.php` of your own, choosing paths that exist in your
 application:
 
 ```php
@@ -66,12 +94,7 @@ return RectorConfig::configure()
 On Yii 2.0.x, also pass `vendor/yiisoft/yii2/Yii.php` to `withBootstrapFiles()`, because Yii 2.0.x does not autoload the
 `Yii` class; the
 [configuration guide](https://github.com/yii2-extensions/leap/blob/main/docs/configuration.md#rector-configuration)
-shows the recommended `rector.php` for every set. Preview the changes, then apply them:
-
-```bash
-vendor/bin/rector process --dry-run
-vendor/bin/rector process
-```
+shows the recommended `rector.php` for every set.
 
 `LeapSetList::upTo()` takes a Yii version, from `2.0.13` to any `22.x`, and returns the release sets up to it in
 ascending order: an application on Yii 2.0.13 can step to any later release and get exactly the rewrites that are valid
@@ -147,8 +170,8 @@ the detection rules below report them.
 
 Most upgrade changes cannot be rewritten safely, so the package also ships PHPStan rules that report them: removed
 methods and classes without replacement, overrides that the framework no longer calls, members that a release starts to
-declare, and behavior changes for the arguments that trigger them. Include the rules in a PHPStan configuration and set
-the Yii version the application upgrades to:
+declare, and behavior changes for the arguments that trigger them. `vendor/bin/leap init` writes `phpstan-leap.neon`
+with the rules; by hand, include them in a PHPStan configuration and set the Yii version the application upgrades to:
 
 ```neon
 includes:
@@ -181,8 +204,14 @@ installed extensions and front-end assets.
 ### Checking the environment
 
 What only the running application knows, such as the PHP and database server versions, the SQL Server session and RBAC
-schema, installed Composer packages and asset aliases, is checked by a console command. Register it in the console
-configuration and run it with the target release:
+schema, installed Composer packages, the autoload rules and the asset packages, is checked by a command that runs with
+the console configuration of the application:
+
+```bash
+vendor/bin/leap check 22.0
+```
+
+To run it through the application's own `yii` script instead, register its controller in the console configuration:
 
 ```php
 'controllerMap' => [
@@ -202,8 +231,8 @@ php yii leap/check 22.0
 Yii 2.0.56 to 22.0: 20 checks, 6 passed, 7 failed, 2 warnings, 1 info, 4 skipped.
 ```
 
-The command only reads, prints one line per check (or JSON with `--format=json`) and exits with `1` when a check fails,
-so it can gate a deployment. On SQL Server, the two migrations of the package change the session column and the RBAC
+The command only reads, prints one line per check (or JSON with `--format=json`, which also tells whether a finding
+blocks the upgrade) and exits with `1` when a check fails, so it can gate a deployment. On SQL Server, the two migrations of the package change the session column and the RBAC
 foreign keys as Yii 22.0 requires; run them with Yii's `migrate` command at the switch. Detect, rewrite, detect again,
 check the environment, then switch: the
 [configuration guide](https://github.com/yii2-extensions/leap/blob/main/docs/configuration.md#checking-the-environment)

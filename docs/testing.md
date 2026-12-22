@@ -237,6 +237,26 @@ driver name is forced to `sqlsrv` or `mysql` takes the SQL Server or MySQL path,
 tests load the framework `Yii.php`, which Composer does not autoload on Yii 2.0.x, so they run in separate processes,
 away from the Rector and PHPStan tests.
 
+`tests/setup/` and `tests/console/CommandLineTest.php` cover `vendor/bin/leap`. They create their applications in the
+temporary directory (`tests/support/TemporaryApplication.php`), because Git ignores directories such as `vendor` and
+`runtime` that the detection of the sources must see. The checks whose failure blocks the upgrade are listed only in
+`src/diagnostic/Result.php`; add a case to `tests/diagnostic/ReportProvider.php` with a new check. `bin/leap` itself only locates the autoloader; no test runs it.
+
+## Yii 22.0 package data
+
+`src/diagnostic/Yii22Packages.php` is the only place with the constraints of the `composer-companion` check and the NPM
+packages of the `npm-packages` check. No test compares it with Packagist, because the suite uses no network. Before a
+release, and when Yii 22.0 or an extension publishes a stable 22.x release, compare each entry:
+
+```bash
+composer show --all --available yiisoft/yii2-gii
+composer show --all --available yiisoft/yii2-gii 22.x-dev
+```
+
+The first command lists the versions, the second the `yiisoft/yii2` constraint of the branch. The NPM constraints are in
+`package.json` of the 22.x branches of `yiisoft/yii2` and the extensions, and the directories in the `$sourcePath` of
+their asset bundles. Update the date in the class PHPDoc with the lists.
+
 ## SQL Server integration tests
 
 `tests/integration/mssql/` runs the catalog queries and both migrations against a real SQL Server: the schema that the

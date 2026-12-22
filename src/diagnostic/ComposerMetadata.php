@@ -6,6 +6,9 @@ namespace yii\leap\diagnostic;
 
 use JsonException;
 
+use function array_filter;
+use function array_keys;
+use function array_values;
 use function dirname;
 use function file_get_contents;
 use function is_array;
@@ -26,13 +29,35 @@ use const JSON_THROW_ON_ERROR;
 final class ComposerMetadata
 {
     /**
+     * Returns the names of the packages that belong in `require-dev`: those that the root `composer.json` lists there,
+     * and those that Composer installed only for them.
+     *
+     * @return list<string>
+     */
+    public static function development(string $vendorPath): array
+    {
+        $installed = self::read(self::installedPath($vendorPath))['dev-package-names'] ?? [];
+        $root = self::read(dirname($vendorPath) . DIRECTORY_SEPARATOR . 'composer.json')['require-dev'] ?? [];
+
+        return array_values(
+            array_filter(
+                [
+                    ...(is_array($installed) ? $installed : []),
+                    ...array_keys(is_array($root) ? $root : []),
+                ],
+                is_string(...),
+            ),
+        );
+    }
+
+    /**
      * Returns the installed packages, or `null` when `installed.json` is missing or unreadable.
      *
      * @return list<array{name: string, version: string, require: array<string, string>}>|null
      */
     public static function installed(string $vendorPath): array|null
     {
-        $data = self::read($vendorPath . DIRECTORY_SEPARATOR . 'composer' . DIRECTORY_SEPARATOR . 'installed.json');
+        $data = self::read(self::installedPath($vendorPath));
 
         if ($data === null) {
             return null;
@@ -65,10 +90,16 @@ final class ComposerMetadata
         }
 
         $name = isset($data['name']) && is_string($data['name']) ? $data['name'] : 'root package';
+
         $package = self::package($data, $name);
         $dev = self::package(['require' => $data['require-dev'] ?? []], $name);
-        $package['require'] = [...$package['require'], ...$dev['require']];
+
+        $package['require'] = [
+            ...$package['require'],
+            ...$dev['require'],
+        ];
         $config = $data['config'] ?? null;
+
         $platform = is_array($config) ? $config['platform'] ?? null : null;
         $php = is_array($platform) ? $platform['php'] ?? null : null;
 
@@ -78,7 +109,15 @@ final class ComposerMetadata
         ];
     }
 
+    private static function installedPath(string $vendorPath): string
+    {
+        return $vendorPath . DIRECTORY_SEPARATOR . 'composer' . DIRECTORY_SEPARATOR . 'installed.json';
+    }
+
     /**
+     * Returns a package, whose version is the alias of its branch when it declares one, such as `2.0.x-dev` for
+     * `dev-master`.
+     *
      * @param array<mixed> $entry
      *
      * @return array{name: string, version: string, require: array<string, string>}
@@ -87,15 +126,24 @@ final class ComposerMetadata
     {
         $require = [];
 
-        foreach (isset($entry['require']) && is_array($entry['require']) ? $entry['require'] : [] as $package => $constraint) {
+        foreach (
+            isset($entry['require']) && is_array($entry['require']) ? $entry['require'] : [] as $package => $constraint
+        ) {
             if (is_string($package) && is_string($constraint)) {
                 $require[$package] = $constraint;
             }
         }
 
+        $version = isset($entry['version']) && is_string($entry['version']) ? $entry['version'] : '';
+
+        $extra = $entry['extra'] ?? null;
+
+        $aliases = is_array($extra) ? $extra['branch-alias'] ?? null : null;
+        $alias = is_array($aliases) ? $aliases[$version] ?? null : null;
+
         return [
             'name' => $name,
-            'version' => isset($entry['version']) && is_string($entry['version']) ? $entry['version'] : '',
+            'version' => is_string($alias) ? $alias : $version,
             'require' => $require,
         ];
     }

@@ -21,7 +21,8 @@ use const PHP_EOL;
 /**
  * Checks whether the running environment of the application meets the requirements of a target Yii release.
  *
- * Register it in the console application configuration:
+ * `vendor/bin/leap check 22.0` runs it without registration. To run it through the application's own entry script,
+ * register it in the console application configuration:
  *
  * ```php
  * 'controllerMap' => [
@@ -50,6 +51,12 @@ class LeapController extends Controller
     public string $format = 'text';
 
     /**
+     * Console configuration that `vendor/bin/leap check` did not find, which skips the checks of the application
+     * components; not an option of the command.
+     */
+    public string|null $missingConfiguration = null;
+
+    /**
      * ID of the `DbSession` component inspected on SQL Server.
      */
     public string $session = 'session';
@@ -75,7 +82,9 @@ class LeapController extends Controller
     public function actionCheck(string $target): int
     {
         if (!in_array($this->format, ['json', 'text'], true)) {
-            $this->stderr("Invalid format '{$this->format}': expected 'text' or 'json'." . PHP_EOL);
+            $this->stderr(
+                "Invalid format '{$this->format}': expected 'text' or 'json'." . PHP_EOL,
+            );
 
             return ExitCode::USAGE;
         }
@@ -83,18 +92,26 @@ class LeapController extends Controller
         try {
             YiiVersion::normalize($target);
         } catch (InvalidArgumentException $e) {
-            $this->stderr($e->getMessage() . PHP_EOL);
+            $this->stderr(
+                $e->getMessage() . PHP_EOL,
+            );
 
             return ExitCode::USAGE;
         }
 
         $diagnostic = new Diagnostic(
-            BaseYii::$app ?? throw new InvalidConfigException('The diagnostic runs inside a Yii application.'),
+            BaseYii::$app ?? throw new InvalidConfigException(
+                'The diagnostic runs inside a Yii application.',
+            ),
             new Options($this->session, $this->sessionTable, $this->sessionDb, $this->authManager),
+            missingConfiguration: $this->missingConfiguration,
         );
+
         $report = $diagnostic->run($target);
 
-        $this->stdout(($this->format === 'json' ? $report->json() : implode(PHP_EOL, $report->lines())) . PHP_EOL);
+        $this->stdout(
+            ($this->format === 'json' ? $report->json() : implode(PHP_EOL, $report->lines())) . PHP_EOL,
+        );
 
         return $report->failed() ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
     }
@@ -107,7 +124,14 @@ class LeapController extends Controller
         $options = parent::options($actionID);
 
         if ($actionID === 'check') {
-            $options = [...$options, 'authManager', 'format', 'session', 'sessionDb', 'sessionTable'];
+            $options = [
+                ...$options,
+                'authManager',
+                'format',
+                'session',
+                'sessionDb',
+                'sessionTable',
+            ];
         }
 
         return $options;

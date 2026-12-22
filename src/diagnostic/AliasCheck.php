@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace yii\leap\diagnostic;
 
 use function implode;
+use function str_replace;
 
 /**
  * Checks the `@bower` and `@npm` aliases against Yii 22.0, which no longer registers `@bower` and points `@npm` to
@@ -22,11 +23,17 @@ final class AliasCheck
     public static function bower(string $target, string|null $value, bool $frameworkDefault, array $references): Result
     {
         if (!Requirements::isYii22($target)) {
-            return Result::skipped('alias-bower', '@bower', 'Yii 2.0.x registers @bower');
+            return Result::skipped(
+                'alias-bower',
+                '@bower',
+                'Yii 2.0.x registers @bower',
+            );
         }
 
         $applicationDefined = $value !== null && !$frameworkDefault;
-        $observed = $value === null ? 'undefined' : ($frameworkDefault ? 'framework default ' : 'set by the application to ') . $value;
+        $observed = $value === null
+            ? 'undefined'
+            : ($frameworkDefault ? 'framework default ' : 'set by the application to ') . $value;
 
         if ($references !== []) {
             $observed .= '; used by ' . implode(', ', $references);
@@ -68,19 +75,55 @@ final class AliasCheck
 
     /**
      * Returns the result for `@npm`: `$directory` is the directory it resolves to on Yii 22.0, `$exists` whether that
-     * directory exists, and `$frameworkDefault` whether it comes from the Yii 22.0 default `<basePath>/node_modules`.
+     * directory exists, `$frameworkDefault` whether it comes from the Yii 22.0 default `<basePath>/node_modules`, and
+     * `$root` the application root, where `npm install` creates `node_modules`.
+     *
+     * An alias of the application that points elsewhere gives the `fix` keys `alias` and `path`, relative to the root.
      */
-    public static function npm(string $target, string $directory, bool $exists, bool $frameworkDefault): Result
-    {
+    public static function npm(
+        string $target,
+        string $directory,
+        bool $exists,
+        bool $frameworkDefault,
+        string $root,
+    ): Result {
         if (!Requirements::isYii22($target)) {
-            return Result::skipped('alias-npm', '@npm', 'the @npm change belongs to Yii 22.0');
+            return Result::skipped(
+                'alias-npm',
+                '@npm',
+                'the @npm change belongs to Yii 22.0',
+            );
         }
 
         $source = $frameworkDefault ? 'Yii 22.0 default ' : 'set by the application to ';
         $required = 'an existing directory with the NPM packages of the asset bundles';
 
         if ($exists) {
-            return new Result('alias-npm', '@npm', Status::Pass, "{$source}{$directory}, exists", $required, 'none.');
+            return new Result(
+                'alias-npm',
+                '@npm',
+                Status::Pass,
+                "{$source}{$directory}, exists", $required, 'none.',
+            );
+        }
+
+        if (
+            !$frameworkDefault
+            && str_replace('\\', '/', $directory) !== str_replace('\\', '/', $root) . '/node_modules'
+        ) {
+            return new Result(
+                'alias-npm',
+                '@npm',
+                Status::Warning,
+                "{$source}{$directory}, missing",
+                $required,
+                'point the @npm alias of the web and console configuration to node_modules in the application root, where '
+                . 'npm install puts the packages, before the switch; an asset bundle under @npm fails to publish otherwise.',
+                [
+                    'alias' => '@npm',
+                    'path' => 'node_modules',
+                ],
+            );
         }
 
         return new Result(

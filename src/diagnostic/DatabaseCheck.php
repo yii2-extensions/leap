@@ -80,20 +80,15 @@ final class DatabaseCheck
         }
 
         $label = self::LABELS[$engine];
+
         $version = self::version($engine, $serverVersion);
 
         if (Requirements::isYii22($target) && $engine === 'cubrid') {
-            return new Result(
-                'database',
-                $subject,
-                Status::Fail,
-                "$label $version",
-                'MySQL, MariaDB, SQL Server, Oracle, PostgreSQL or SQLite',
-                'Yii 22.0 removed CUBRID support; move the data to another database engine before upgrading.',
-            );
+            return self::removed($subject, "$label $version");
         }
 
         $observed = "$label " . ($version === '' ? "'$serverVersion'" : $version . self::release($engine, $version));
+
         $minimum = Requirements::database($target, $engine);
 
         if ($minimum === null) {
@@ -121,7 +116,14 @@ final class DatabaseCheck
         }
 
         if (Requirements::meets($version, $minimum)) {
-            return new Result('database', $subject, Status::Pass, $observed, $required, 'none.');
+            return new Result(
+                'database',
+                $subject,
+                Status::Pass,
+                $observed,
+                $required,
+                'none.',
+            );
         }
 
         return new Result(
@@ -131,6 +133,29 @@ final class DatabaseCheck
             $observed,
             $required,
             "upgrade the $label server to $minimum or later before the switch to Yii $target.",
+        );
+    }
+
+    /**
+     * Returns the result for the connection `$subject`, which could not be opened: a warning that the server version was
+     * not verified, or a failure when Yii 22.0 supports no server of the PDO driver `$driverName`.
+     *
+     * @param string $observed What happened, without connection details.
+     */
+    public static function unverified(string $subject, string $driverName, string $observed, string $target): Result
+    {
+        if (Requirements::isYii22($target) && $driverName === 'cubrid') {
+            return self::removed($subject, "CUBRID, $observed");
+        }
+
+        return new Result(
+            'database',
+            $subject,
+            Status::Warning,
+            $observed,
+            "a reachable database server whose version Yii $target supports",
+            'the server version was not verified: start the server or correct the connection configuration, and run the '
+            . "check again before the switch to Yii $target.",
         );
     }
 
@@ -145,7 +170,21 @@ final class DatabaseCheck
 
         $release = self::MSSQL_RELEASES[(int) $version] ?? null;
 
-        return $release === null ? '' : " ($release)";
+        return $release === null
+            ? ''
+            : " ($release)";
+    }
+
+    private static function removed(string $subject, string $observed): Result
+    {
+        return new Result(
+            'database',
+            $subject,
+            Status::Fail,
+            $observed,
+            'MySQL, MariaDB, SQL Server, Oracle, PostgreSQL or SQLite',
+            'Yii 22.0 removed CUBRID support; move the data to another database engine before upgrading.',
+        );
     }
 
     /**
@@ -157,6 +196,8 @@ final class DatabaseCheck
     {
         $pattern = $engine === 'mariadb' ? '/(\d+(?:\.\d+)+)-MariaDB/i' : '/(\d+(?:\.\d+)+)/';
 
-        return preg_match($pattern, $serverVersion, $matches) === 1 ? $matches[1] : '';
+        return preg_match($pattern, $serverVersion, $matches) === 1
+            ? $matches[1]
+            : '';
     }
 }

@@ -6,10 +6,49 @@ no set can rewrite safely, see [Detecting upgrade changes](#detecting-upgrade-ch
 only the running application knows, and two migrations change the SQL Server schema for Yii 22.0, see
 [Checking the environment](#checking-the-environment).
 
+## Generating the configuration
+
+Run `init` from the root of the application with the Yii version it upgrades to, as `LeapSetList::upTo()` accepts it:
+
+```bash
+vendor/bin/leap init 22.0
+```
+
+It writes two files and names them. The sections below describe their contents, so both can be edited or written by
+hand:
+
+- `rector.php` applies `LeapSetList::upTo()` of the target to the sources of the application.
+- `phpstan-leap.neon` runs only the [detection rules](#enabling-the-detection) on the same sources, with the target as
+  `targetYii` and the installed Yii version as `currentYii`.
+
+The sources are every top-level directory that holds a PHP file, and every path that the `autoload` and `autoload-dev`
+sections of `composer.json` name. These are left out at every level, unless `composer.json` names them:
+
+- hidden directories, and directories named `vendor`, `node_modules` or `runtime`;
+- web roots: a directory named `web`, `public`, `public_html`, `www` or `htdocs` that holds an `index.php`.
+
+PHP files in the application root are left out too. In both files, `init` also excludes the files that declare `Yii`, or
+another framework class, without a parent class, such as `config/__autocomplete.php` of the basic template. They exist
+for IDE autocompletion, but PHPStan reads them in place of the framework class and then misses calls such as
+`Yii::trace()`.
+
+`init` keeps a file that exists, says so, and writes the missing one; it does not compare the contents of the kept file
+with the target. `--overwrite` replaces both.
+
+| Exit code | Meaning                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------ |
+| `0`       | Both files exist now: each one was created, replaced or kept, as the output says.          |
+| `1`       | A file cannot be written, no source was found, Yii is not installed, or the root is wrong. |
+| `64`      | Unknown command or option, or a target that is missing or not [supported](#release-sets).  |
+
+Rector starts its parallel workers with `PHP_BINARY`, which is empty when PHP is embedded in another program, such as a
+static binary. The generated `rector.php` calls `withoutParallel()` in that case only. PHPStan has no such option in its
+configuration: run it with `--debug` there.
+
 ## Rector configuration
 
-Create `rector.php` in the application root, or add the set to an existing configuration. Use paths that exist in the
-application:
+`vendor/bin/leap init` writes this file. To write it by hand, create `rector.php` in the application root, or add the
+set to an existing configuration. Use paths that exist in the application:
 
 ```php
 <?php
@@ -277,9 +316,10 @@ whole upgrade after the Composer switch. The lower-risk path tests each step on 
 1. While the application requires Yii 2.0.x, step through the releases as described in
    [Upgrading through Yii 2.0.x releases](#upgrading-through-yii-20x-releases), up to the newest 2.0.x release, where
    `upTo()` returns the same sets as `LeapSetList::DEPRECATIONS`; run the tests and commit the result.
-2. Run `php yii leap/check 22.0` (see [Checking the environment](#checking-the-environment)) and fix what fails: the PHP
-   and database server versions, the Composer constraints of installed packages and the asset aliases.
-3. Require Yii 22.0 with Composer.
+2. Run `vendor/bin/leap check 22.0` (see [Checking the environment](#checking-the-environment)) and fix what can be
+   fixed before the switch: the PHP and database server versions, the Composer autoload rules and the asset packages.
+3. Require Yii 22.0 with Composer, together with the extensions that the check lists, see
+   [Raising the Composer constraints](#raising-the-composer-constraints).
 4. Apply `LeapSetList::YII_22`, or `LeapSetList::UP_TO_YII_22` (the same sets as `upTo('22.0')`) if step 1 was skipped,
    and review the diff together with the
    [Yii 22.0 upgrade guide](https://github.com/yiisoft/yii2/blob/22.0/framework/UPGRADE-22.md).
@@ -449,7 +489,8 @@ so installing it for Rector never adds findings to an existing PHPStan run. On Y
 `Yii` class that the analysis does not know as `yii\BaseYii`.
 
 To run only the detection rules, without the rules of a PHPStan level, use a separate configuration with
-`customRulesetUsed` and no `level`:
+`customRulesetUsed` and no `level`. `vendor/bin/leap init` writes one for the application. By hand, exclude the files
+that redeclare `Yii` for IDE autocompletion, because PHPStan would read them in place of the framework class:
 
 ```neon
 includes:
@@ -461,6 +502,8 @@ parameters:
         - controllers
         - models
         - config
+    excludePaths:
+        - config/__autocomplete.php
     leap:
         targetYii: '22.0'
         currentYii: '2.0.56'
@@ -501,20 +544,20 @@ Rector set of the package rewrites the code, the tip names the `upTo()` call to 
 
 ```json
 [
-    {
-        "message": "Call to yii\\BaseYii::trace(): deprecated since Yii 2.0.14 in favor of Yii::debug() and removed in Yii 22.0.",
-        "line": 20,
-        "ignorable": true,
-        "tip": "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_14 rewrites this code.",
-        "identifier": "leap.removedMethod"
-    },
-    {
-        "message": "Call to yii\\web\\View::registerJs(): Yii 22.0 no longer registers jQuery for POS_READY and POS_LOAD scripts, which it wraps in DOMContentLoaded and load listeners, and this script uses jQuery.",
-        "line": 32,
-        "ignorable": true,
-        "tip": "Register yii\\web\\JqueryAsset for the view (or install yiisoft/yii2-jquery), or rewrite the script without jQuery.",
-        "identifier": "leap.changedBehavior"
-    }
+  {
+    "message": "Call to yii\\BaseYii::trace(): deprecated since Yii 2.0.14 in favor of Yii::debug() and removed in Yii 22.0.",
+    "line": 20,
+    "ignorable": true,
+    "tip": "Run Rector with LeapSetList::upTo('22.0'); its set LeapSetList::YII_2_0_14 rewrites this code.",
+    "identifier": "leap.removedMethod"
+  },
+  {
+    "message": "Call to yii\\web\\View::registerJs(): Yii 22.0 no longer registers jQuery for POS_READY and POS_LOAD scripts, which it wraps in DOMContentLoaded and load listeners, and this script uses jQuery.",
+    "line": 32,
+    "ignorable": true,
+    "tip": "Register yii\\web\\JqueryAsset for the view (or install yiisoft/yii2-jquery), or rewrite the script without jQuery.",
+    "identifier": "leap.changedBehavior"
+  }
 ]
 ```
 
@@ -903,20 +946,24 @@ itself.
 
 Some upgrade requirements are facts of the running application, not of its code: the PHP and database server versions,
 the schema of the SQL Server session and RBAC tables, the charset of existing MySQL tables, the Composer constraints of
-installed packages and the directories behind the asset aliases. `yii\leap\console\LeapController` checks them from the
-application's own console, with its configuration and connections, and reports what the target release requires.
+installed packages, the Composer autoload rules and the directories behind the asset aliases.
+`yii\leap\console\LeapController` checks them from the application's own console, with its configuration and
+connections, and reports what the target release requires.
 
-The command only reads: it opens the configured database connections and queries their catalogs, reads
-`vendor/composer/installed.json` and the root `composer.json` (it never runs Composer), and checks directories. It never
-changes the application, its database or its files, and never prints a credential or a DSN.
+The command only reads: it opens the configured database connections and queries their catalogs, reads the generated
+files of `vendor/composer` and the root `composer.json` (it never runs Composer), reads the application sources without
+running them, and checks directories. It never changes the application, its database or its files, and never prints a
+credential or a DSN.
 
 It runs inside the application, so the console needs PHP 8.3 or later, like the rest of the package. The Yii APIs it
 uses exist with the same signatures from Yii 2.0.13 to Yii 22.0: `yii\console\Controller::options()`, `ExitCode`,
 `Connection::getMasterPdo()`, `useMaster()`, the pool properties `masters`, `slaves`, `masterConfig` and `slaveConfig`,
-and `Schema::getRawTableName()`. Its tests run on Yii 2.0.56; on Yii 22.0 its framework calls were checked against the
-22.0 branch, not executed.
+and `Schema::getRawTableName()`. Its tests run on Yii 2.0.56.
 
 ### Registering the command
+
+`vendor/bin/leap check` needs no registration: it loads the console configuration of the application and adds the
+controller for that run only. Register the controller to run the check through the `yii` script of the application.
 
 Add the controller to the `controllerMap` of the console configuration (`config/console.php` in the basic template,
 `console/config/main.php` in the advanced one):
@@ -929,8 +976,53 @@ Add the controller to the `controllerMap` of the console configuration (`config/
 
 ### Running the check
 
+From the root of the application:
+
 ```bash
-php yii leap/check 22.0
+vendor/bin/leap check 22.0
+```
+
+With the controller registered, `php yii leap/check 22.0` is equivalent: same options, output and exit codes.
+
+`vendor/bin/leap check` accepts two more options, for what the `yii` script decides:
+
+| Option     | Default              | Purpose                                                                             |
+| ---------- | -------------------- | ----------------------------------------------------------------------------------- |
+| `--config` | `config/console.php` | File that returns the console configuration.                                        |
+| `--env`    | `dev`                | Value of `YII_ENV`. `YII_DEBUG` is `false` for `prod` and `true` for any other one. |
+
+It loads the Composer autoloader, defines both constants unless they are defined, and loads `Yii.php` before the
+configuration, in the order of the `yii` script of the basic template. An application whose script does more, such as
+one with several configuration files, passes a file that does the same and returns the merged configuration:
+
+```php
+<?php
+
+// leap-console.php, for: vendor/bin/leap check 22.0 --config=leap-console.php
+require __DIR__ . '/common/config/bootstrap.php';
+require __DIR__ . '/console/config/bootstrap.php';
+
+return yii\helpers\ArrayHelper::merge(
+    require __DIR__ . '/common/config/main.php',
+    require __DIR__ . '/common/config/main-local.php',
+    require __DIR__ . '/console/config/main.php',
+    require __DIR__ . '/console/config/main-local.php',
+);
+```
+
+Without `config/console.php` and without `--config`, as in the advanced template, the checks that need no configuration
+still run, from the root of the application: `php`, `composer-platform`, `yii`, every `composer-*` check,
+`bower-packages` and `npm-packages`. Two values that the configuration would give are assumed:
+
+- `composer-autoload` assumes `@app` for the root and an alias for every top-level directory, such as `@common` for
+  `common/`, as the two templates define them.
+- `npm-packages` looks in `node_modules` of the root.
+
+The other checks are reported as skipped, with the missing file and the `--config` option as the reason, and do not
+count for the exit code. A file named with `--config` must exist: otherwise the command ends with `64`.
+
+```text
+[SKIP] database components: skipped: the console configuration 'config/console.php' does not exist; name one with --config=<file>
 ```
 
 The argument is the target release, with the same syntax and meaning as `LeapSetList::upTo()`: `2.0.36`, `2.0.14.1`,
@@ -947,8 +1039,13 @@ The argument is the target release, with the same syntax and meaning as `LeapSet
 A console application usually has no session component, because only the web application configures one; pass
 `--sessionTable` (and `--sessionDb` when the table lives on another connection) to check the web session table.
 
-The exit code is `1` when a check fails, `64` for an invalid target or format, and `0` otherwise, warnings included, so
-the command can gate a deployment script.
+The exit code can gate a deployment script:
+
+| Exit code | Meaning                                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | No check that ran failed; warnings and skipped checks are included here.                                                                                          |
+| `1`       | At least one check failed, whether it blocks the upgrade or not.                                                                                                  |
+| `64`      | Unsupported target, unknown format, or no usable configuration: a `--config` file that does not exist or return an array, or a directory without `composer.json`. |
 
 ### Reading the output
 
@@ -970,36 +1067,97 @@ were created by the Yii 2.0.x migrations (lines shortened to the checks that app
 Yii 2.0.56 to 22.0: 20 checks, 6 passed, 7 failed, 2 warnings, 1 info, 4 skipped.
 ```
 
-| Status | Meaning                                                                                                              |
-| ------ | -------------------------------------------------------------------------------------------------------------------- |
-| `PASS` | The environment meets the requirement.                                                                               |
-| `FAIL` | The environment does not meet a requirement of the target; the exit code becomes `1`.                                |
-| `WARN` | A change or a deployment step is probably needed, but the command cannot decide it.                                  |
-| `INFO` | Information that needs no change, such as the optional charset conversion.                                           |
-| `SKIP` | The check does not apply (another database driver, no such component, a change of another release), with the reason. |
+| Status | Meaning                                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PASS` | The environment meets the requirement.                                                                                                           |
+| `FAIL` | The environment does not meet a requirement of the target; the exit code becomes `1`.                                                            |
+| `WARN` | A change or a deployment step is probably needed, but the command cannot decide it.                                                              |
+| `INFO` | Information that needs no change, such as the optional charset conversion.                                                                       |
+| `SKIP` | The check did not run: it does not apply (another driver, no such component, another release) or needs a missing configuration; with the reason. |
 
-With `--format=json` the document holds `target`, `yii` (the running version), `counts` per status and `results`, each
-result with `check`, `subject`, `status`, `observed`, `required` and `action`.
+With `--format=json` the document holds `target`, `yii` (the running version), `application`, `counts` per status and
+`results`. `application` is `false` when there was no console configuration, so the checks of the application components
+were skipped.
+
+Each result has `check`, `subject`, `status`, `blocking`, `observed`, `required` and `action`. A skipped result has the
+status `skipped`, empty `observed` and `required`, and the reason in `action`.
+
+`blocking` is `true` when the upgrade must not start before the finding is fixed, because no rewrite or Composer change
+makes this environment run the target: a failure of `php`, `composer-platform` or `database`. Any other finding has
+`false` and can be fixed during or after the upgrade, a database server that could not be reached included.
+
+A result whose action a tool can apply also has `fix`:
+
+| Check                | Keys of `fix`                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `composer-companion` | `package`, `constraint`, `development` (it belongs in `require-dev`) and `optional` |
+| `composer-autoload`  | `namespace` and `path` of the missing `autoload.psr-4` rule                         |
+| `npm-packages`       | `package` and `constraint` for `npm install`                                        |
+| `alias-npm`          | `alias` to set, and its `path`, relative to the application root                    |
+
+The `alias-npm` fix is `{"alias": "@npm", "path": "node_modules"}`. The template sets the alias in both
+`config/web.php` and `config/console.php`; the check reads only the console configuration, so change both. There is no
+`fix` when the alias is already right and only the packages are missing.
+
+### Raising the Composer constraints
+
+`composer require yiisoft/yii2:22.0.x-dev` alone fails while an installed extension rejects Yii 22.0. The
+`composer-companion` results name the constraint of every installed package that has to rise with it:
+
+```json
+{
+  "check": "composer-companion",
+  "subject": "yiisoft/yii2-gii",
+  "status": "fail",
+  "observed": "2.2.7, which requires yiisoft/yii2 ~2.0.46",
+  "required": "yiisoft/yii2-gii:22.x-dev",
+  "action": "require yiisoft/yii2-gii:22.x-dev in the same Composer update as yiisoft/yii2:22.0.x-dev: the installed release rejects Yii 22.0.",
+  "fix": {
+    "package": "yiisoft/yii2-gii",
+    "constraint": "22.x-dev",
+    "development": true,
+    "optional": false
+  }
+}
+```
+
+Change every constraint first and update once. One `composer require` with all the packages also resolves, but it moves
+the development packages to `require`. For the basic template:
+
+```bash
+composer require --no-update yiisoft/yii2:22.0.x-dev yiisoft/yii2-bootstrap5:22.x-dev yiisoft/yii2-symfonymailer:22.x-dev
+composer require --dev --no-update yiisoft/yii2-debug:22.x-dev yiisoft/yii2-faker:22.x-dev yiisoft/yii2-gii:22.x-dev
+composer update --with-all-dependencies
+```
+
+The result with `optional` set is `yiisoft/yii2-jquery`, for applications that keep the client scripts of Yii 2.0.x.
+
+For a Yii 2.0.x target, the check names only `yiisoft/yii2`, with the target itself as the constraint, such as
+`2.0.56`: Composer resolves the extensions with it. When the installed version already reaches the target, no result
+names the framework. Composer refuses a release with a known security advisory, so an older target can fail to install.
 
 ### Checks
 
-| Check                 | Inspects                                                                                                            | Applies                               | Fails or warns when                                                                                                                                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `php`                 | `PHP_VERSION` of the console                                                                                        | Every target                          | Fails below the floor of the target: 5.4 (2.0.13 to 2.0.49), 7.3 (2.0.50 to 2.0.53), 7.4 (2.0.54 and later), 8.3 (22.0).                                                                                                                                                 |
-| `composer-platform`   | `config.platform.php` of the root `composer.json`                                                                   | Every target                          | Fails when set below the PHP floor: Composer then refuses the target release.                                                                                                                                                                                            |
-| `yii`                 | `Yii::getVersion()`                                                                                                 | Every target                          | Warns below Yii 2.0.56 for a 22.x target, as the Yii 22.0 guide asks to reach the latest 2.0.x first.                                                                                                                                                                    |
-| `database`            | Driver and server version of every `yii\db\Connection` component, each master and slave of a pool                   | Every target                          | Fails below the minimum: Yii 22.0 requires MySQL 8.0, MariaDB 10.6, SQL Server 2019, Oracle 12.1, PostgreSQL 14 and SQLite 3.35, and no longer supports CUBRID; Yii 2.0.x names PostgreSQL 8.4, SQL Server 2008 and CUBRID 9.3. Fails when the server cannot be reached. |
-| `mssql-session`       | Type of the `data` column of the `DbSession` table                                                                  | 22.x, session on SQL Server           | Fails unless `varbinary(max) NULL`; run the session migration.                                                                                                                                                                                                           |
-| `mssql-rbac`          | Triggers of the item table, actions and trust of the four RBAC foreign keys                                         | 22.x, `DbManager` on SQL Server       | Fails for a legacy trigger, other actions, a missing key or a key that is disabled or not trusted; warns for an unknown `INSTEAD OF` trigger.                                                                                                                            |
-| `mysql-charset`       | Charset of the cache, session, RBAC, message source and log tables in use                                           | 22.x, MySQL or MariaDB                | Never fails: reports the optional `ALTER TABLE ... CONVERT TO CHARACTER SET` of the Yii 22.0 guide as `INFO`.                                                                                                                                                            |
-| `composer-yii`        | `yiisoft/yii2` constraint of every installed package                                                                | Every target                          | Fails when a package rejects the target; for a 22.x release target, the branch version `22.0.x-dev` also satisfies.                                                                                                                                                      |
-| `composer-dependency` | Constraints on `psr/log`, `ezyang/htmlpurifier`, `cebe/markdown` and `yiisoft/yii2-composer`, root package included | 22.x                                  | Fails when a constraint excludes the range that Yii 22.0 requires (`^3.0`, `^4.19`, `~1.2.0`, `~2.0.4`).                                                                                                                                                                 |
-| `bower-packages`      | Installed `bower-asset/*` packages                                                                                  | 22.x                                  | Warns while Bower packages remain, naming the packages that still require them.                                                                                                                                                                                          |
-| `alias-bower`         | `@bower` and the `@bower` paths in the component configuration                                                      | 22.x                                  | Fails when a configured path uses `@bower` and only the Yii 2.0.x default defines it.                                                                                                                                                                                    |
-| `alias-npm`           | The directory that `@npm` resolves to on Yii 22.0                                                                   | 22.x                                  | Warns when it does not exist: Yii 22.0 points `@npm` to `<basePath>/node_modules` unless the application sets it.                                                                                                                                                        |
-| `file-cache`          | `keyPrefix` and `directoryLevel` of `FileCache` components                                                          | Upgrades that cross 2.0.39            | Warns for a prefixed cache with directory levels: flush it after deploying.                                                                                                                                                                                              |
-| `mysql-mutex`         | `MysqlMutex` components                                                                                             | Upgrades that cross 2.0.47            | Warns: lock names change, so stop the old workers before starting the new ones.                                                                                                                                                                                          |
-| `pgsql-mutex`         | `PgsqlMutex` components                                                                                             | Upgrades that cross 2.0.56 (and 22.0) | Warns: advisory lock keys change, so stop the old workers before starting the new ones.                                                                                                                                                                                  |
+| Check                 | Inspects                                                                                                            | Applies                               | Fails or warns when                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `php`                 | `PHP_VERSION` of the console                                                                                        | Every target                          | Fails below the floor of the target: 5.4 (2.0.13 to 2.0.49), 7.3 (2.0.50 to 2.0.53), 7.4 (2.0.54 and later), 8.3 (22.0).                                                                                                                                                                                                                             |
+| `composer-platform`   | `config.platform.php` of the root `composer.json`                                                                   | Every target                          | Fails when set below the PHP floor: Composer then refuses the target release.                                                                                                                                                                                                                                                                        |
+| `yii`                 | `Yii::getVersion()`                                                                                                 | Every target                          | Warns below Yii 2.0.56 for a 22.x target, as the Yii 22.0 guide asks to reach the latest 2.0.x first.                                                                                                                                                                                                                                                |
+| `database`            | Driver and server version of every `yii\db\Connection` component, each master and slave of a pool                   | Every target                          | Fails below the minimum: Yii 22.0 requires MySQL 8.0, MariaDB 10.6, SQL Server 2019, Oracle 12.1, PostgreSQL 14 and SQLite 3.35, and no longer supports CUBRID; Yii 2.0.x names PostgreSQL 8.4, SQL Server 2008 and CUBRID 9.3. Warns when the connection cannot be opened: the version was not verified. Fails for a wrong component configuration. |
+| `mssql-session`       | Type of the `data` column of the `DbSession` table                                                                  | 22.x, session on SQL Server           | Fails unless `varbinary(max) NULL`; run the session migration.                                                                                                                                                                                                                                                                                       |
+| `mssql-rbac`          | Triggers of the item table, actions and trust of the four RBAC foreign keys                                         | 22.x, `DbManager` on SQL Server       | Fails for a legacy trigger, other actions, a missing key or a key that is disabled or not trusted; warns for an unknown `INSTEAD OF` trigger.                                                                                                                                                                                                        |
+| `mysql-charset`       | Charset of the cache, session, RBAC, message source and log tables in use                                           | 22.x, MySQL or MariaDB                | Never fails: reports the optional `ALTER TABLE ... CONVERT TO CHARACTER SET` of the Yii 22.0 guide as `INFO`.                                                                                                                                                                                                                                        |
+| `composer-yii`        | `yiisoft/yii2` constraint of every installed package                                                                | Every target                          | Fails when a package rejects the target; for a 22.x release target, the branch version `22.0.x-dev` also satisfies.                                                                                                                                                                                                                                  |
+| `composer-dependency` | Constraints on `psr/log`, `ezyang/htmlpurifier`, `cebe/markdown` and `yiisoft/yii2-composer`, root package included | 22.x                                  | Fails when a constraint excludes the range that Yii 22.0 requires (`^3.0`, `^4.19`, `~1.2.0`, `~2.0.4`).                                                                                                                                                                                                                                             |
+| `bower-packages`      | Installed `bower-asset/*` packages                                                                                  | 22.x                                  | Warns while Bower packages remain, naming the packages that still require them.                                                                                                                                                                                                                                                                      |
+| `composer-companion`  | Installed `yiisoft/yii2-*` extensions that have a 22.x branch                                                       | 22.x                                  | Fails for a release that rejects Yii 22.0; warns for an older release that accepts it. Reports `yiisoft/yii2` itself, also for a Yii 2.0.x target, and a missing `yiisoft/yii2-jquery` as `INFO`.                                                                                                                                                    |
+| `composer-autoload`   | Application classes and the autoload rules that Composer generated                                                  | 22.x                                  | Fails for a namespace whose classes only `Yii::autoload()` finds, through the alias of the same name (`app\` through `@app`): Yii 22.0 removes that autoloader.                                                                                                                                                                                      |
+| `alias-bower`         | `@bower` and the `@bower` paths in the component configuration                                                      | 22.x                                  | Fails when a configured path uses `@bower` and only the Yii 2.0.x default defines it.                                                                                                                                                                                                                                                                |
+| `alias-npm`           | The directory that `@npm` resolves to on Yii 22.0                                                                   | 22.x                                  | Warns when it does not exist: Yii 22.0 points `@npm` to `<basePath>/node_modules` unless the application sets it.                                                                                                                                                                                                                                    |
+| `npm-packages`        | NPM packages of the framework and extension asset bundles whose classes the sources name                            | 22.x                                  | Warns when a package is not below `@npm`: a page that registers the bundle fails, unless the web configuration replaces its files.                                                                                                                                                                                                                   |
+| `file-cache`          | `keyPrefix` and `directoryLevel` of `FileCache` components                                                          | Upgrades that cross 2.0.39            | Warns for a prefixed cache with directory levels: flush it after deploying.                                                                                                                                                                                                                                                                          |
+| `mysql-mutex`         | `MysqlMutex` components                                                                                             | Upgrades that cross 2.0.47            | Warns: lock names change, so stop the old workers before starting the new ones.                                                                                                                                                                                                                                                                      |
+| `pgsql-mutex`         | `PgsqlMutex` components                                                                                             | Upgrades that cross 2.0.56 (and 22.0) | Warns: advisory lock keys change, so stop the old workers before starting the new ones.                                                                                                                                                                                                                                                              |
 
 Components are recognized by the class their definition names. Database connections, `DbSession`, `DbManager`, `DbCache`
 and `DbMessageSource` components are instantiated to read their tables; `FileCache` and mutex components are read from

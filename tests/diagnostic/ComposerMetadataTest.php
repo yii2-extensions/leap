@@ -6,14 +6,18 @@ namespace yii\leap\tests\diagnostic;
 
 use PHPUnit\Framework\TestCase;
 use yii\leap\diagnostic\ComposerMetadata;
+use yii\leap\tests\support\TemporaryApplication;
 
+use function array_column;
 use function bin2hex;
 use function chmod;
 use function file_put_contents;
 use function is_readable;
 use function mkdir;
 use function random_bytes;
+use function restore_error_handler;
 use function rmdir;
+use function set_error_handler;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -23,6 +27,49 @@ use function unlink;
 final class ComposerMetadataTest extends TestCase
 {
     private const string FIXTURES = __DIR__ . '/fixture';
+
+    public function testDevelopmentPackages(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                'composer.json' => '{"require": {"a/a": "*"}, "require-dev": {"b/b": "*"}}',
+                'vendor/composer/installed.json' => '{"packages": [], "dev-package-names": ["c/c", 5, "b/b"]}',
+                'other/vendor/composer/installed.json' => '{"dev-package-names": "c/c"}',
+                'other/composer.json' => '{"require-dev": "b/b"}',
+            ],
+        );
+
+        try {
+            self::assertSame(['c/c', 'b/b', 'b/b'], ComposerMetadata::development("$root/vendor"), 'Both sources.');
+            self::assertSame([], ComposerMetadata::development("$root/other/vendor"), 'Unusable values.');
+            self::assertSame([], ComposerMetadata::development("$root/missing/vendor"), 'No files.');
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+    }
+
+    public function testInstalledReadsTheAliasOfABranch(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                'vendor/composer/installed.json' => '[{"name": "a/a", "version": "dev-main", "extra": {"branch-alias": {"dev-main": "2.0.x-dev"}}},'
+                    . '{"name": "b/b", "version": "dev-fork", "extra": {"branch-alias": {"dev-main": "2.0.x-dev"}}},'
+                    . '{"name": "c/c", "version": "dev-main", "extra": {"branch-alias": {"dev-main": 2}}},'
+                    . '{"name": "d/d", "version": "dev-main", "extra": {"branch-alias": "dev-main"}},'
+                    . '{"name": "e/e", "version": "dev-main", "extra": "none"}]',
+            ],
+        );
+
+        try {
+            self::assertSame(
+                ['2.0.x-dev', 'dev-fork', 'dev-main', 'dev-main', 'dev-main'],
+                array_column(ComposerMetadata::installed("$root/vendor") ?? [], 'version'),
+                'Only the alias of the installed branch counts.',
+            );
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+    }
 
     public function testInstalledReadsTheComposer1List(): void
     {
@@ -48,6 +95,27 @@ final class ComposerMetadataTest extends TestCase
         );
     }
 
+    public function testInstalledWithADirectoryInPlaceOfTheFileIsNull(): void
+    {
+        $root = TemporaryApplication::create(['vendor/composer/installed.json/a.txt' => '']);
+        $errors = [];
+        set_error_handler(
+            static function (int $level, string $message) use (&$errors): bool {
+                $errors[] = $message;
+
+                return true;
+            },
+        );
+
+        try {
+            self::assertNull(ComposerMetadata::installed("$root/vendor"), 'A directory is no metadata.');
+            self::assertSame([], $errors, 'The directory is not opened.');
+        } finally {
+            restore_error_handler();
+            TemporaryApplication::remove($root);
+        }
+    }
+
     public function testInstalledWithAnUnreadableFileIsNull(): void
     {
         $vendor = sys_get_temp_dir() . '/leap-unreadable-' . bin2hex(random_bytes(4));
@@ -57,13 +125,27 @@ final class ComposerMetadataTest extends TestCase
         file_put_contents($file, '[]');
         chmod($file, 0o000);
 
+        if (is_readable($file)) {
+            unlink($file);
+            rmdir("$vendor/composer");
+            rmdir($vendor);
+            self::markTestSkipped('The platform or the user ignores file modes.');
+        }
+
         try {
-            if (is_readable($file)) {
-                self::markTestSkipped('The platform or the user ignores file modes.');
-            }
+            $errors = [];
+            set_error_handler(
+                static function (int $level, string $message) use (&$errors): bool {
+                    $errors[] = $message;
+
+                    return true;
+                },
+            );
 
             self::assertNull(ComposerMetadata::installed($vendor), 'An unreadable file is no metadata.');
+            self::assertSame([], $errors, 'The file is not opened.');
         } finally {
+            restore_error_handler();
             chmod($file, 0o644);
             unlink($file);
             rmdir("$vendor/composer");

@@ -9,8 +9,6 @@ use function is_string;
 
 /**
  * Reads typed values from database rows, whose drivers return numbers and flags as `int` or `string`.
- *
- * @internal
  */
 final class Row
 {
@@ -62,6 +60,8 @@ final class Row
     {
         $value = $row[$key] ?? null;
 
-        return is_scalar($value) ? (string) $value : '';
+        return is_scalar($value)
+            ? (string) $value
+            : '';
     }
 }

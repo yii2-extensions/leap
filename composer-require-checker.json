@@ -1,5 +1,6 @@
 {
     "symbol-whitelist": [
+        "Composer\\Autoload\\ClassLoader",
         "PHPStan\\Analyser\\Scope",
         "PHPStan\\Node\\InClassNode",
         "PHPStan\\Php\\PhpVersion",

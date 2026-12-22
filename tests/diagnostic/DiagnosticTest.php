@@ -23,6 +23,7 @@ use yii\leap\diagnostic\Report;
 use yii\leap\diagnostic\Result;
 use yii\leap\diagnostic\Status;
 use yii\leap\tests\support\ListItem;
+use yii\leap\tests\support\TemporaryApplication;
 use yii\leap\tests\support\yii\FakeCatalog;
 use yii\leap\tests\support\yii\PrefixedFileCache;
 use yii\leap\tests\support\yii\YiiApplication;
@@ -85,6 +86,7 @@ final class DiagnosticTest extends TestCase
             self::first($default, 'alias-npm')->observed,
             'The 22.0 default of the running application.',
         );
+        self::assertSame([], self::first($default, 'alias-npm')->fix, 'No alias to change.');
 
         $app->setAliases(['@npm' => null]);
         $undefined = (new Diagnostic($app, new Options(), null, '22.0.x-dev'))->run('22.0');
@@ -308,9 +310,33 @@ final class DiagnosticTest extends TestCase
         self::assertSame('connection failed (yii\db\Exception, code 14)', ListItem::at($results, 4)->observed, 'No DSN in the result.');
         self::assertSame(
             'check the connection configuration; the server version could not be read.',
-            ListItem::at($results, 4)->action,
+            ListItem::at($results, 1)->action,
             'Action.',
         );
+        self::assertSame(Status::Fail, ListItem::at($results, 1)->status, 'A wrong configuration fails.');
+        self::assertSame(Status::Warning, ListItem::at($results, 4)->status, 'A server that does not answer is not verified.');
+    }
+
+    public function testDatabaseThatCannotBeOpenedNamesItsDriver(): void
+    {
+        $app = YiiApplication::create(
+            [
+                'components' => [
+                    'db' => ['class' => Connection::class, 'dsn' => 'CUBRID:host=localhost;dbname=leap'],
+                    'alias' => ['class' => Connection::class, 'dsn' => 'leap'],
+                    'empty' => ['class' => Connection::class],
+                ],
+            ],
+        );
+
+        $results = self::results((new Diagnostic($app))->run('22.0'), 'database');
+
+        self::assertSame(
+            ['db' => Status::Fail, 'alias' => Status::Warning, 'empty' => Status::Fail],
+            self::statuses($results),
+            'CUBRID is removed, and a connection without DSN is a wrong configuration.',
+        );
+        self::assertSame('CUBRID, connection failed (yii\db\Exception, code 0)', ListItem::at($results, 0)->observed, 'Observed.');
     }
 
     public function testDatabaseWithoutConnection(): void
@@ -368,6 +394,67 @@ final class DiagnosticTest extends TestCase
         self::assertSame(['lock', 'lock2'], array_keys(self::statuses(self::results($report, 'mysql-mutex'))), 'MySQL mutexes.');
         self::assertSame(['pglock', 'pglock2'], array_keys(self::statuses(self::results($report, 'pgsql-mutex'))), 'PostgreSQL mutexes.');
         self::assertFalse($app->has('cache', true), 'Definitions are read without instantiating the component.');
+    }
+
+    public function testMissingConfigurationSkipsTheChecksOfTheApplication(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                'composer.json' => '{}',
+                'common/models/User.php' => '<?php namespace common\models; use yii\web\JqueryAsset; class User {}',
+                'common/models/Other.php' => '<?php namespace elsewhere\models; class Other {}',
+                'vendor/composer/autoload_psr4.php' => '<?php return [];',
+                'vendor/composer/installed.json' => '{"packages": []}',
+            ],
+        );
+
+        try {
+            $app = YiiApplication::create(['basePath' => $root, 'vendorPath' => "$root/vendor"]);
+            $report = (new Diagnostic($app, new Options(session: 'web', authManager: 'acl'), null, null, 'config/console.php'))->run('22.0');
+            $configured = (new Diagnostic($app))->run('22.0');
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+
+        $skipped = [];
+
+        foreach ($report->results as $result) {
+            if ($result->status === Status::Skipped) {
+                $skipped[$result->check] = $result->subject;
+                self::assertSame(
+                    "the console configuration 'config/console.php' does not exist; name one with --config=<file>",
+                    $result->action,
+                    'Reason.',
+                );
+            }
+        }
+
+        self::assertSame(
+            [
+                'database' => 'components',
+                'mssql-session' => 'web',
+                'mssql-rbac' => 'acl',
+                'mysql-charset' => 'tables',
+                'alias-bower' => '@bower',
+                'alias-npm' => '@npm',
+                'file-cache' => 'components',
+                'mysql-mutex' => 'components',
+                'pgsql-mutex' => 'components',
+            ],
+            $skipped,
+            'Checks that need the components or aliases.',
+        );
+        self::assertSame(self::checks($configured), self::checks($report), 'The order does not change.');
+        self::assertFalse($report->application, 'The report says so.');
+        self::assertTrue($configured->application, 'With a configuration.');
+        self::assertSame(
+            [['namespace' => 'common\\', 'path' => 'common/']],
+            [self::first($report, 'composer-autoload')->fix],
+            'An alias is assumed for the directory.',
+        );
+        self::assertCount(1, self::results($report, 'composer-autoload'), 'Only for classes in the directory of their namespace.');
+        self::assertSame(Status::Pass, self::first($configured, 'composer-autoload')->status, 'The configured aliases decide.');
+        self::assertSame('jquery', self::first($report, 'npm-packages')->subject, 'The sources are read.');
     }
 
     public function testMssqlChecksReadTheCatalogOfTheComponents(): void
@@ -583,11 +670,66 @@ final class DiagnosticTest extends TestCase
         self::assertSame('composer-platform', ListItem::at($report->results, 1)->check, 'Platform second.');
         self::assertSame('yii', ListItem::at($report->results, 2)->check, 'Yii version third.');
         self::assertSame(
-            ['php', 'composer-platform', 'yii', 'database', 'mssql-session', 'mssql-rbac', 'mysql-charset', 'composer-yii', 'composer-dependency', 'bower-packages', 'alias-bower', 'alias-npm', 'file-cache', 'mysql-mutex', 'pgsql-mutex'],
+            ['php', 'composer-platform', 'yii', 'database', 'mssql-session', 'mssql-rbac', 'mysql-charset', 'composer-yii', 'composer-dependency', 'bower-packages', 'composer-companion', 'composer-companion', 'composer-autoload', 'alias-bower', 'alias-npm', 'npm-packages', 'file-cache', 'mysql-mutex', 'pgsql-mutex'],
             self::checks($report),
             'Check order.',
         );
         self::assertSame(dirname(__DIR__, 2) . '/vendor', YiiApplication::create()->getVendorPath(), 'The package vendor path.');
+    }
+
+    public function testSourcesOfTheApplication(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                'composer.json' => '{"require-dev": {"yiisoft/yii2-gii": "~2.2.0"}}',
+                'controllers/SiteController.php' => '<?php namespace app\controllers; use yii\widgets\MaskedInput; use yii\widgets\Pjax; class SiteController {}',
+                'other/A.php' => '<?php namespace other; class A {}',
+                'node_modules/jquery/dist/jquery.js' => '',
+                'vendor/composer/autoload_psr4.php' => '<?php return [];',
+                'vendor/composer/installed.json' => '{"packages": [{"name": "yiisoft/yii2-gii", "version": "2.2.7", '
+                    . '"require": {"yiisoft/yii2": "~2.0.46"}}]}',
+            ],
+        );
+
+        try {
+            $app = YiiApplication::create(['basePath' => $root, 'vendorPath' => "$root/vendor", 'aliases' => ['@other' => "$root/other"]]);
+            $report = (new Diagnostic($app))->run('22.0');
+            $app->setAliases(['@npm' => '@vendor/npm-asset']);
+            $elsewhere = (new Diagnostic($app))->run('22.0');
+            $app->setAliases(['@npm' => "$root/node_modules"]);
+            TemporaryApplication::remove("$root/node_modules");
+            $installDirectory = (new Diagnostic($app))->run('22.0');
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+
+        self::assertSame(
+            ['alias' => '@npm', 'path' => 'node_modules'],
+            self::first($elsewhere, 'alias-npm')->fix,
+            'The directory of npm install.',
+        );
+        self::assertSame(Status::Warning, self::first($installDirectory, 'alias-npm')->status, 'Packages not installed.');
+        self::assertSame([], self::first($installDirectory, 'alias-npm')->fix, 'The alias is right.');
+        self::assertSame(
+            ['app\\' => Status::Fail, 'other\\' => Status::Fail],
+            self::statuses(self::results($report, 'composer-autoload')),
+            'Every namespace.',
+        );
+        self::assertSame(
+            ['namespace' => 'app\\', 'path' => ''],
+            self::first($report, 'composer-autoload')->fix,
+            'The rule of the application namespace.',
+        );
+        self::assertSame(
+            ['package' => 'yiisoft/yii2-gii', 'constraint' => '22.x-dev', 'development' => true, 'optional' => false],
+            self::first($report, 'composer-companion')->fix,
+            'The section of the root composer.json is kept.',
+        );
+        self::assertSame(
+            ['inputmask' => Status::Warning, 'yii2-pjax' => Status::Warning],
+            self::statuses(self::results($report, 'npm-packages')),
+            'Only the packages that are not in the Yii 22.0 default directory.',
+        );
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii\leap\tests\diagnostic;
 
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use yii\leap\diagnostic\Report;
 use yii\leap\diagnostic\Result;
@@ -11,9 +12,20 @@ use yii\leap\diagnostic\Status;
 
 /**
  * Unit tests for {@see Report}, {@see Result} and {@see Status}.
+ *
+ * {@see ReportProvider} for test case data providers.
  */
 final class ReportTest extends TestCase
 {
+    #[DataProviderExternal(ReportProvider::class, 'blocking')]
+    public function testBlocking(string $check, Status $status, bool $blocking): void
+    {
+        $result = new Result($check, 'subject', $status, 'o', 'r', 'a.');
+
+        self::assertSame($blocking, $result->blocking(), 'Decision.');
+        self::assertSame($blocking, $result->toArray()['blocking'], 'JSON value.');
+    }
+
     public function testJsonHoldsTargetCountsAndResults(): void
     {
         self::assertSame(
@@ -21,6 +33,7 @@ final class ReportTest extends TestCase
             {
                 "target": "22.0",
                 "yii": "2.0.55",
+                "application": true,
                 "counts": {
                     "pass": 1,
                     "fail": 0,
@@ -33,6 +46,7 @@ final class ReportTest extends TestCase
                         "check": "php",
                         "subject": "console",
                         "status": "pass",
+                        "blocking": false,
                         "observed": "PHP 8.4/é",
                         "required": "PHP 8.3 or later",
                         "action": "none."
@@ -41,6 +55,7 @@ final class ReportTest extends TestCase
                         "check": "alias-npm",
                         "subject": "@npm",
                         "status": "skipped",
+                        "blocking": false,
                         "observed": "",
                         "required": "",
                         "action": "no reason"
@@ -50,6 +65,35 @@ final class ReportTest extends TestCase
             JSON,
             (new Report('22.0', '2.0.55', [self::pass('PHP 8.4/é'), Result::skipped('alias-npm', '@npm', 'no reason')]))->json(),
             'Slashes and Unicode stay readable.',
+        );
+    }
+
+    public function testJsonHoldsTheFixOfAResultThatGivesOne(): void
+    {
+        $result = new Result('npm-packages', 'jquery', Status::Warning, 'o', 'r', 'a.', ['package' => 'jquery', 'optional' => false]);
+
+        self::assertSame(
+            [
+                'check' => 'npm-packages',
+                'subject' => 'jquery',
+                'status' => 'warning',
+                'blocking' => false,
+                'observed' => 'o',
+                'required' => 'r',
+                'action' => 'a.',
+                'fix' => ['package' => 'jquery', 'optional' => false],
+            ],
+            $result->toArray(),
+            'The fix is the last key.',
+        );
+    }
+
+    public function testJsonOfAReportWithoutApplication(): void
+    {
+        self::assertStringContainsString(
+            '"application": false,',
+            (new Report('22.0', '2.0.56', [], false))->json(),
+            'The application was not checked.',
         );
     }
 
