@@ -23,6 +23,17 @@ use yii\leap\tests\support\DetectionRuleTestCase;
 #[RunTestsInSeparateProcesses]
 final class MethodCallRuleTest extends DetectionRuleTestCase
 {
+    public function testReportCallablesOnlyWithAKnownMethodName(): void
+    {
+        $this->useRegistry(self::detections());
+
+        $this->assertFindings(
+            __DIR__ . '/data/fixtures/method_callables_dynamic.php.inc',
+            [
+                [15, 'leap.removedMethod', 'Callable yii\caching\Cache::mget(): alias removed in Yii 22.0.', 'Call multiGet().'],
+            ],
+        );
+    }
     public function testReportCallsCallablesAndComparisonsOfTheFrameworkMethod(): void
     {
         $this->useRegistry(self::detections());
@@ -107,6 +118,19 @@ final class MethodCallRuleTest extends DetectionRuleTestCase
         );
 
         $this->assertFindings(__DIR__ . '/data/fixtures/method_components.php.inc', []);
+    }
+
+    public function testReportStaticCallsOnExpressions(): void
+    {
+        $this->useRegistry(self::detections());
+
+        $this->assertFindings(
+            __DIR__ . '/data/fixtures/method_calls_static_expressions.php.inc',
+            [
+                [16, 'leap.removedMethod', 'Call to yii\caching\Cache::mget(): alias removed in Yii 22.0.', 'Call multiGet().'],
+                [17, 'leap.removedMethod', 'Call to yii\BaseYii::trace(): removed in Yii 22.0.', 'Call Yii::debug().'],
+            ],
+        );
     }
 
     public function testUseTheManualTipWhenASetConditionFails(): void

@@ -89,11 +89,8 @@ final readonly class IncompatibleSignature implements DeclarationCondition
         foreach ($members as $member) {
             $name = $member instanceof Identifier ? $member->toLowerString() : null;
 
-            if ($name === 'never') {
-                continue;
-            }
-
             $accepted = match (true) {
+                $name === 'never' => true,
                 $this->required === ['mixed'] => $name !== 'void',
                 $name === null => $this->requiresClass(),
                 $name === 'true', $name === 'false' => in_array($name, $this->required, true)

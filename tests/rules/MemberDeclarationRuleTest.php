@@ -77,6 +77,30 @@ final class MemberDeclarationRuleTest extends DetectionRuleTestCase
         );
     }
 
+    public function testReportNoDeclarationOfTheDetectedTypeItself(): void
+    {
+        $this->useRegistry([self::method('leap\fixture\declaration\DetectedType', 'populate')]);
+
+        $this->assertFindings(
+            __DIR__ . '/data/fixtures/member_declarations_own_type.php.inc',
+            [
+                [14, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\DetectedTypeChild::populate(): affected in Yii 2.0.14.', 'Review it.'],
+            ],
+        );
+    }
+
+    public function testReportReturnTypesThatNameAClassInPlaceOfABuiltInType(): void
+    {
+        $this->useRegistry(self::detections());
+
+        $this->assertFindings(
+            __DIR__ . '/data/fixtures/member_declarations_class_types.php.inc',
+            [
+                [9, 'leap.removedMethod', 'Method leap\\fixture\\declaration\\ClassTypedMigration::isOracle(): affected in Yii 2.0.14.', 'Review it.'],
+            ],
+        );
+    }
+
     protected function getRule(): Rule
     {
         return new MemberDeclarationRule($this->registry(), self::createReflectionProvider());

@@ -8,6 +8,8 @@ use PHPStan\Rules\Rule;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use yii\leap\rules\Change;
 use yii\leap\rules\ClassReferenceRule;
+use yii\leap\rules\condition\OptionArrayCount;
+use yii\leap\rules\condition\OptionCondition;
 use yii\leap\rules\condition\OtherOption;
 use yii\leap\rules\Context;
 use yii\leap\rules\Detection;
@@ -40,6 +42,26 @@ final class ClassReferenceRuleTest extends DetectionRuleTestCase
             ],
         );
     }
+
+    public function testReportOnlyReferencesThatMeetTheConditions(): void
+    {
+        $this->useRegistry(
+            [
+                // a class reference has no option of its own, so a condition on its items never holds.
+                self::conditional('needs items.', new OptionArrayCount(0)),
+                self::conditional('needs the option.', new OtherOption('useApcu', [true], true)),
+            ],
+        );
+
+        $this->assertFindings(
+            __DIR__ . '/data/fixtures/class_references.php.inc',
+            [
+                [42, 'leap.removedClass', 'Reference to yii\caching\XCache (new): needs the option.', 'Use another cache.'],
+                [45, 'leap.removedClass', 'Reference to yii\caching\XCache (new): needs the option.', 'Use another cache.'],
+            ],
+        );
+    }
+
     public function testReportReferencesToTheClassInEveryContext(): void
     {
         $this->useRegistry(
@@ -125,6 +147,21 @@ final class ClassReferenceRuleTest extends DetectionRuleTestCase
     protected function getRule(): Rule
     {
         return new ClassReferenceRule($this->registry(), self::createReflectionProvider());
+    }
+
+    private static function conditional(string $message, OptionCondition $condition): Detection
+    {
+        return new Detection(
+            id: 'T03',
+            class: 'yii\caching\XCache',
+            member: '',
+            contexts: [Context::New],
+            release: '2.0.14',
+            change: Change::RemovedClass,
+            message: $message,
+            tip: 'Use another cache.',
+            conditions: [$condition],
+        );
     }
 
     private static function detection(string $id, string $message): Detection
