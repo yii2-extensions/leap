@@ -22,6 +22,7 @@ use function str_replace;
 use function sys_get_temp_dir;
 use function unlink;
 
+use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
 
 /**
@@ -83,7 +84,10 @@ final class TemporaryApplication
 
         foreach ($entries as $entry) {
             if ($entry instanceof SplFileInfo) {
-                $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+                // Windows removes a link to a directory with `rmdir()`; elsewhere a link is a file.
+                $directory = $entry->isDir() && (!$entry->isLink() || DIRECTORY_SEPARATOR === '\\');
+
+                $directory ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
             }
         }
 

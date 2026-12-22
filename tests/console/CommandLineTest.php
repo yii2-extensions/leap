@@ -13,10 +13,10 @@ use yii\leap\console\LeapController;
 use yii\leap\tests\support\TemporaryApplication;
 use yii\leap\tests\support\yii\BufferedLeapController;
 
-use function constant;
 use function define;
 use function dirname;
 use function file_get_contents;
+use function get_defined_constants;
 use function mkdir;
 use function str_replace;
 
@@ -102,8 +102,11 @@ final class CommandLineTest extends TestCase
         $command = $this->command(dirname($this->root) . '/missing', self::vendor());
 
         self::assertSame(0, $command->run(['check', "--config=$this->root/main.php", '--env=prod', '2.0.56']), 'No failure.');
-        self::assertSame('prod', constant('YII_ENV'), 'Environment.');
-        self::assertFalse(constant('YII_DEBUG'), 'Debug mode.');
+        // read from the constants defined at run time, which static analysis cannot resolve to a literal.
+        $constants = get_defined_constants(true)['user'] ?? [];
+
+        self::assertSame('prod', $constants['YII_ENV'] ?? null, 'Environment.');
+        self::assertFalse($constants['YII_DEBUG'] ?? null, 'Debug mode.');
     }
 
     public function testCheckWithoutConfigurationOutsideAnApplication(): void
@@ -135,8 +138,17 @@ final class CommandLineTest extends TestCase
             $controller->output,
             'Reason of the skipped checks.',
         );
-        self::assertSame($this->root, BaseYii::$app?->getBasePath(), 'Application root.');
-        self::assertSame(self::vendor(), BaseYii::$app->getVendorPath(), 'Vendor directory of the application.');
+        // Yii resolves both paths with the separators of the platform.
+        self::assertSame(
+            $this->root,
+            str_replace('\\', '/', (string) BaseYii::$app?->getBasePath()),
+            'Application root.',
+        );
+        self::assertSame(
+            str_replace('\\', '/', self::vendor()),
+            str_replace('\\', '/', (string) BaseYii::$app?->getVendorPath()),
+            'Vendor directory of the application.',
+        );
         self::assertSame('', $this->error, 'Error output.');
     }
 

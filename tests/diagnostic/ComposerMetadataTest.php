@@ -126,6 +126,8 @@ final class ComposerMetadataTest extends TestCase
         chmod($file, 0o000);
 
         if (is_readable($file)) {
+            // Windows refuses to remove a file that is read-only.
+            chmod($file, 0o644);
             unlink($file);
             rmdir("$vendor/composer");
             rmdir($vendor);

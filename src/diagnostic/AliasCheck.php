@@ -103,7 +103,9 @@ final class AliasCheck
                 'alias-npm',
                 '@npm',
                 Status::Pass,
-                "{$source}{$directory}, exists", $required, 'none.',
+                "{$source}{$directory}, exists",
+                $required,
+                'none.',
             );
         }
 
