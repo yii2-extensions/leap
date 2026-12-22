@@ -84,10 +84,14 @@ final class TemporaryApplication
 
         foreach ($entries as $entry) {
             if ($entry instanceof SplFileInfo) {
-                // Windows removes a link to a directory with `rmdir()`; elsewhere a link is a file.
-                $directory = $entry->isDir() && (!$entry->isLink() || DIRECTORY_SEPARATOR === '\\');
+                $path = $entry->getPathname();
 
-                $directory ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+                if ($entry->isLink()) {
+                    // Windows removes a link to a directory with `rmdir()`, also once its target is gone.
+                    (DIRECTORY_SEPARATOR === '\\' && @rmdir($path)) || unlink($path);
+                } else {
+                    $entry->isDir() ? rmdir($path) : unlink($path);
+                }
             }
         }
 
