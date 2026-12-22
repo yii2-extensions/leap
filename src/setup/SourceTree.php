@@ -35,7 +35,8 @@ use const SCANDIR_SORT_DESCENDING;
  * `autoload-dev` sections of the root `composer.json` name. Hidden directories, `node_modules`, `runtime` and `vendor`
  * directories and web roots (a directory named `htdocs`, `public`, `public_html`, `web` or `www` that holds an
  * `index.php`) are left out at every level, unless `composer.json` names them; when it names a path inside one, only the
- * rest of that directory is left out. PHP files in the application root are left out too.
+ * rest of that directory is left out. PHP files in the application root are left out too, and so are symbolic links to
+ * directories there that `composer.json` does not name.
  *
  * All paths are relative to the application root and use `/`.
  */
@@ -64,7 +65,10 @@ final readonly class SourceTree
         $candidates = $declared;
 
         foreach (self::entries($root) as $entry) {
-            if (is_dir("$root/$entry") && !self::isExcluded($root, $entry, $vendor, $declared)) {
+            // Rector would rewrite the target of a link, which can be outside the application.
+            $isLink = is_link("$root/$entry") && !in_array($entry, $declared, true);
+
+            if (is_dir("$root/$entry") && !$isLink && !self::isExcluded($root, $entry, $vendor, $declared)) {
                 $candidates[] = $entry;
             }
         }

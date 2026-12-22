@@ -81,4 +81,44 @@ final class SourceTreeTest extends TestCase
             TemporaryApplication::remove($root);
         }
     }
+
+    public function testSymbolicLinksInTheRootAreSourcesOnlyWhenDeclared(): void
+    {
+        $root = TemporaryApplication::create(
+            [
+                '.shared/B.php' => '<?php',
+                'composer.json' => '{"autoload": {"psr-4": {"shared\\\\": "declared"}}}',
+                'src/A.php' => '<?php',
+            ],
+        );
+
+        try {
+            if (!@symlink("$root/.shared", "$root/declared") || !@symlink("$root/.shared", "$root/linked")) {
+                self::markTestSkipped(
+                    'The platform does not allow symbolic links.',
+                );
+            }
+
+            $tree = SourceTree::scan($root, 'vendor');
+
+            self::assertSame(
+                [
+                    'declared',
+                    'src',
+                ],
+                $tree->paths,
+                'Paths.',
+            );
+            self::assertSame(
+                [
+                    'declared/B.php',
+                    'src/A.php',
+                ],
+                $tree->files,
+                'PHP files.',
+            );
+        } finally {
+            TemporaryApplication::remove($root);
+        }
+    }
 }

@@ -31,10 +31,11 @@ When `composer.json` names a path inside one of them, such as `src/runtime/gener
 is left out: `init` lists what it holds at that moment, so run it again with `--overwrite` when it holds other files
 later.
 
-PHP files in the application root are left out too. In both files, `init` also excludes the files that declare `Yii`, or
-another framework class, without a parent class, such as `config/__autocomplete.php` of the basic template. They exist
-for IDE autocompletion, but PHPStan reads them in place of the framework class and then misses calls such as
-`Yii::trace()`.
+A symbolic link to a directory in the application root is left out unless `composer.json` names it, so that Rector does
+not rewrite code outside the application. PHP files in the application root are left out too. In both files, `init` also
+excludes the files that declare `Yii`, or another framework class, without a parent class, such as
+`config/__autocomplete.php` of the basic template. They exist for IDE autocompletion, but PHPStan reads them in place of
+the framework class and then misses calls such as `Yii::trace()`.
 
 `init` keeps a file that exists, says so, and writes the missing one; it does not compare the contents of the kept file
 with the target. `--overwrite` replaces both.
