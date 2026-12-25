@@ -30,7 +30,7 @@ not include it, see the [configuration guide](configuration.md#enabling-the-dete
 Install the package as a development dependency of the application with [Composer](https://getcomposer.org/download/).
 
 ```bash
-composer require --dev yii2-extensions/leap:^0.1@dev
+composer require --dev yii2-extensions/leap:^0.1
 ```
 
 The application must explicitly allow the `0.1.x` development branch, as shown in the command above.

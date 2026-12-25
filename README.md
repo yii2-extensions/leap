@@ -42,7 +42,7 @@
 ### Installation
 
 ```bash
-composer require --dev yii2-extensions/leap:^0.1@dev
+composer require --dev yii2-extensions/leap:^0.1
 ```
 
 ### Basic usage

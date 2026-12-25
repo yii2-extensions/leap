@@ -11,7 +11,7 @@ The commands for an application created from `yiisoft/yii2-app-basic`, run from 
 configuration of the two tools, and `check` reports what the environment needs:
 
 ```bash
-composer require --dev yii2-extensions/leap:^0.1@dev
+composer require --dev yii2-extensions/leap:^0.1
 vendor/bin/leap init 22.0
 vendor/bin/leap check 22.0
 vendor/bin/phpstan analyse --configuration=phpstan-leap.neon --memory-limit=1G
