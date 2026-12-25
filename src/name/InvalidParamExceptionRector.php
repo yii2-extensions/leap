@@ -7,7 +7,10 @@ namespace yii\leap\name;
 use PhpParser\Node;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name\FullyQualified;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\GroupUse;
+use PhpParser\Node\Stmt\Use_;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -23,16 +26,24 @@ use function assert;
  * still caught by every existing `catch (InvalidParamException $e)` block. The declaration of
  * `InvalidArgumentException` itself keeps its parent. Type references such as `catch`,
  * `instanceof`, parameter types and `::class` are left unchanged: replacing them would stop matching the exceptions
- * that other code still throws as `InvalidParamException`.
+ * that other code still throws as `InvalidParamException`. An import that nothing uses any longer is removed, see
+ * {@see UnusedImports}.
  */
 final class InvalidParamExceptionRector extends AbstractRector implements DocumentedRuleInterface
 {
     private const string INVALID_ARGUMENT_EXCEPTION = 'yii\base\InvalidArgumentException';
     private const string INVALID_PARAM_EXCEPTION = 'yii\base\InvalidParamException';
 
+    public function __construct(private readonly UnusedImports $unusedImports) {}
+
     public function getNodeTypes(): array
     {
-        return [New_::class, Class_::class];
+        return [
+            Use_::class,
+            GroupUse::class,
+            New_::class,
+            Class_::class,
+        ];
     }
 
     public function getRuleDefinition(): RuleDefinition
@@ -52,8 +63,12 @@ final class InvalidParamExceptionRector extends AbstractRector implements Docume
         );
     }
 
-    public function refactor(Node $node): New_|Class_|null
+    public function refactor(Node $node): Stmt|New_|int|null
     {
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION, $this->getFile()->getNewStmts());
+        }
+
         if ($node instanceof New_) {
             if (!$this->isName($node->class, self::INVALID_PARAM_EXCEPTION)) {
                 return null;

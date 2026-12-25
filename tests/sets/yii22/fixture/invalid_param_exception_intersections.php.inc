@@ -76,7 +76,6 @@ namespace yii\leap\tests\sets\yii22\fixture;
 
 use Countable;
 use yii\base\InvalidArgumentException;
-use yii\base\InvalidParamException;
 
 interface Marker
 {

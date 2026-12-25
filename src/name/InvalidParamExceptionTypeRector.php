@@ -14,8 +14,10 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
+use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\TryCatch;
+use PhpParser\Node\Stmt\Use_;
 use PhpParser\Node\UnionType;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
@@ -45,17 +47,22 @@ use function strtolower;
  *   `InvalidArgumentException`, because the clause is unreachable on Yii 22.0 either way.
  *
  * `::class` constants, strings and PHPDoc are left unchanged: comparing class names is not equivalent to an
- * `instanceof` check. `new` and `extends` are handled by {@see InvalidParamExceptionRector}. Matching is by name, so it
- * does not depend on the installed Yii version.
+ * `instanceof` check. An import that nothing uses any longer is removed, see {@see UnusedImports}. `new` and `extends`
+ * are handled by {@see InvalidParamExceptionRector}. Matching is by name, so it does not depend on the installed Yii
+ * version.
  */
 final class InvalidParamExceptionTypeRector extends AbstractRector implements DocumentedRuleInterface
 {
     private const string INVALID_ARGUMENT_EXCEPTION = 'yii\base\InvalidArgumentException';
     private const string INVALID_PARAM_EXCEPTION = 'yii\base\InvalidParamException';
 
+    public function __construct(private readonly UnusedImports $unusedImports) {}
+
     public function getNodeTypes(): array
     {
         return [
+            Use_::class,
+            GroupUse::class,
             TryCatch::class,
             Instanceof_::class,
             Param::class,
@@ -87,8 +94,12 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
         );
     }
 
-    public function refactor(Node $node): Node|null
+    public function refactor(Node $node): Node|int|null
     {
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION, $this->getFile()->getNewStmts());
+        }
+
         if ($node instanceof TryCatch) {
             return $this->refactorTryCatch($node);
         }

@@ -95,8 +95,9 @@ final class AliasCheckTest extends TestCase
                 Status::Warning,
                 'set by the application to /app/vendor/npm-asset, missing',
                 'an existing directory with the NPM packages of the asset bundles',
-                'point the @npm alias of the web and console configuration to node_modules in the application root, where '
-                . 'npm install puts the packages, before the switch; an asset bundle under @npm fails to publish otherwise.',
+                'point the @npm alias to node_modules in the application root, where npm install puts the packages, in every '
+                . 'configuration that defines it (web, console and usually tests), before the switch; an asset bundle '
+                . 'under @npm fails to publish otherwise.',
                 ['alias' => '@npm', 'path' => 'node_modules'],
             ),
             AliasCheck::npm('22.0', '/app/vendor/npm-asset', false, false, '/app'),

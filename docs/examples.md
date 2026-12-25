@@ -106,7 +106,8 @@ After:
 throw new \yii\base\InvalidArgumentException('Unknown status.');
 ```
 
-`catch (InvalidParamException $e)` blocks keep catching the new exception on Yii 2.0.x and are left unchanged.
+`catch (InvalidParamException $e)` blocks keep catching the new exception on Yii 2.0.x and are left unchanged. An import
+of `InvalidParamException` is removed once neither the code nor a PHPDoc comment uses it.
 
 ## Remove ignored configuration
 

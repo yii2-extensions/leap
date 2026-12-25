@@ -11,10 +11,13 @@ use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\GroupUse;
+use PhpParser\Node\Stmt\Use_;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
 use Rector\RuleDoc\RuleDefinition;
+use yii\leap\name\UnusedImports;
 
 use function assert;
 
@@ -30,7 +33,8 @@ use function assert;
  *
  * `ApcCache` without `useApcu`, or with any value other than `true`, uses the legacy APC extension, which has no
  * replacement in Yii 22.0, and is left unchanged. So are subclasses of `ApcCache`, class names given through other
- * expressions, and type references such as `instanceof`. Matching is by name, so it does not depend on the installed
+ * expressions, and type references such as `instanceof`. An import of `ApcCache` that nothing uses any longer is
+ * removed, see {@see UnusedImports}. Matching is by name, so it does not depend on the installed
  * Yii version.
  */
 final class ApcCacheToApcuCacheRector extends AbstractRector implements DocumentedRuleInterface
@@ -38,11 +42,19 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
     private const string APC_CACHE = 'yii\caching\ApcCache';
     private const string APCU_CACHE = 'yii\caching\ApcuCache';
 
-    public function __construct(private readonly ConfigArray $configArray) {}
+    public function __construct(
+        private readonly ConfigArray $configArray,
+        private readonly UnusedImports $unusedImports,
+    ) {}
 
     public function getNodeTypes(): array
     {
-        return [Array_::class, New_::class];
+        return [
+            Use_::class,
+            GroupUse::class,
+            Array_::class,
+            New_::class,
+        ];
     }
 
     public function getRuleDefinition(): RuleDefinition
@@ -62,8 +74,12 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
         );
     }
 
-    public function refactor(Node $node): Node|null
+    public function refactor(Node $node): Node|int|null
     {
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::APC_CACHE, $this->getFile()->getNewStmts());
+        }
+
         if ($node instanceof New_) {
             $config = $node->getArgs()[0] ?? null;
 

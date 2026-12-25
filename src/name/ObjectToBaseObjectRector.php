@@ -12,7 +12,6 @@ use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Use_;
-use PhpParser\Node\UseItem;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PhpParser\Node\FileNode;
 use Rector\Rector\AbstractRector;
@@ -22,7 +21,6 @@ use Rector\RuleDoc\RuleDefinition;
 
 use function array_filter;
 use function assert;
-use function strtolower;
 
 /**
  * Replaces `yii\base\Object` as the parent class with `yii\base\BaseObject`, as Yii 2.0.50 requires after removing the
@@ -121,46 +119,20 @@ final class ObjectToBaseObjectRector extends AbstractRector implements Documente
         $stmts = [];
 
         foreach ($scope->stmts as $stmt) {
-            if ($stmt instanceof Use_ || $stmt instanceof GroupUse) {
-                $stmt->uses = $this->withoutObject(
-                    $stmt->uses,
-                    $stmt instanceof GroupUse ? $stmt->prefix->toString() . '\\' : '',
-                    $changed,
-                );
+            $imports = $stmt instanceof Use_ || $stmt instanceof GroupUse ? UnusedImports::of($stmt, self::OBJECT) : [];
 
-                if ($stmt->uses === []) {
-                    continue;
-                }
+            if ($imports !== []) {
+                $stmt = UnusedImports::without($stmt, $imports);
+                $changed = true;
             }
 
-            $stmts[] = $stmt;
+            if ($stmt !== null) {
+                $stmts[] = $stmt;
+            }
         }
 
         $scope->stmts = $stmts;
 
         return $changed;
-    }
-
-    /**
-     * Returns `$useItems` without the imports of `yii\base\Object`, and sets `$changed` when it removes one.
-     *
-     * @param array<UseItem> $useItems
-     * @param string $prefix Prefix of a grouped import with its trailing backslash, or an empty string.
-     *
-     * @return list<UseItem>
-     */
-    private function withoutObject(array $useItems, string $prefix, bool &$changed): array
-    {
-        $kept = [];
-
-        foreach ($useItems as $useItem) {
-            if (strtolower($prefix . $useItem->name->toString()) === strtolower(self::OBJECT)) {
-                $changed = true;
-            } else {
-                $kept[] = $useItem;
-            }
-        }
-
-        return $kept;
     }
 }
