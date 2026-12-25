@@ -33,8 +33,6 @@ declare(strict_types=1);
 
 namespace yii\leap\tests\sets\yii22\fixture;
 
-use yii\caching\ApcCache;
-
 final class ApcCacheToApcuCache
 {
     public function config(): array

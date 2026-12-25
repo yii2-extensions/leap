@@ -119,8 +119,9 @@ final class AliasCheck
                 Status::Warning,
                 "{$source}{$directory}, missing",
                 $required,
-                'point the @npm alias of the web and console configuration to node_modules in the application root, where '
-                . 'npm install puts the packages, before the switch; an asset bundle under @npm fails to publish otherwise.',
+                'point the @npm alias to node_modules in the application root, where npm install puts the packages, in every '
+                . 'configuration that defines it (web, console and usually tests), before the switch; an asset bundle '
+                . 'under @npm fails to publish otherwise.',
                 [
                     'alias' => '@npm',
                     'path' => 'node_modules',

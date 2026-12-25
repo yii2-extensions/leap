@@ -30,7 +30,6 @@ declare(strict_types=1);
 namespace yii\leap\tests\sets\uptoyii22\fixture;
 
 use Yii;
-use yii\base\InvalidParamException;
 
 final class DeprecationsAndYii22Rewrites
 {

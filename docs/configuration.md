@@ -202,7 +202,11 @@ Notes on the behavior of individual rules:
 - `InlinePoweredRector`: Yii 2.0.x and Yii 22.0 ship no translation of the two messages, so the call renders the same
   English text on both unless the application translates the `yii` category itself, which the call keeps using.
 - The rules emit fully qualified names, such as `\yii\console\ExitCode::OK`. `withImportNames()` imports them and, by
-  default, removes the imports that become unused.
+  default, removes the imports that become unused. Without it, the rules that replace a removed class
+  (`InvalidParamExceptionRector`, `ObjectToBaseObjectRector` and, in the Yii 22.0 set, `ApcCacheToApcuCacheRector` and
+  `InvalidParamExceptionTypeRector`) remove the imports of that class that the code no longer uses. Apart from
+  `ObjectToBaseObjectRector`, they keep an import that a PHPDoc comment, such as `@throws`, still names; the detection
+  rules report it until the comment is changed.
 
 ## Upgrading through Yii 2.0.x releases
 
@@ -1100,9 +1104,9 @@ A result whose action a tool can apply also has `fix`:
 | `npm-packages`       | `package` and `constraint` for `npm install`                                        |
 | `alias-npm`          | `alias` to set, and its `path`, relative to the application root                    |
 
-The `alias-npm` fix is `{"alias": "@npm", "path": "node_modules"}`. The template sets the alias in both `config/web.php`
-and `config/console.php`; the check reads only the console configuration, so change both. There is no `fix` when the
-alias is already right and only the packages are missing.
+The `alias-npm` fix is `{"alias": "@npm", "path": "node_modules"}`. The basic template sets the alias in
+`config/web.php`, `config/console.php` and `config/test.php`; the check reads only the console configuration, so change
+every file that defines it. There is no `fix` when the alias is already right and only the packages are missing.
 
 ### Raising the Composer constraints
 

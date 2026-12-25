@@ -35,8 +35,6 @@ declare(strict_types=1);
 
 namespace yii\leap\tests\sets\deprecations\fixture;
 
-use yii\base\InvalidParamException;
-
 class LegacyParamException extends \yii\base\InvalidArgumentException
 {
 }

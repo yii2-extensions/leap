@@ -59,8 +59,8 @@ final class AssetCheck
 
             $install .= $frameworkDefault
                 ? dirname($directory) . '.'
-                : 'the application root and point the @npm alias of the web and console configuration to its '
-                    . 'node_modules directory, the Yii 22.0 default.';
+                : 'the application root and point the @npm alias to its node_modules directory, the Yii 22.0 default, in '
+                    . 'every configuration that defines it (web, console and usually tests).';
 
             $missing[] = new Result(
                 'npm-packages',

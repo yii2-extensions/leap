@@ -47,7 +47,6 @@ namespace yii\leap\tests\sets\yii22\fixture;
 
 use RuntimeException;
 use yii\base\InvalidArgumentException;
-use yii\base\InvalidParamException;
 
 final class InvalidParamExceptionTypeReferences
 {

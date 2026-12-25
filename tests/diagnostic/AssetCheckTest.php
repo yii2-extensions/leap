@@ -64,8 +64,8 @@ final class AssetCheckTest extends TestCase
                     '@npm/bootstrap/dist',
                     'yii\bootstrap5\Nav',
                     $root,
-                    'the application root and point the @npm alias of the web and console configuration to its '
-                    . 'node_modules directory, the Yii 22.0 default.',
+                    'the application root and point the @npm alias to its node_modules directory, the Yii 22.0 default, in '
+                    . 'every configuration that defines it (web, console and usually tests).',
                 ),
                 self::missing(
                     'yii2-pjax',
@@ -73,8 +73,8 @@ final class AssetCheckTest extends TestCase
                     '@npm/yii2-pjax',
                     'yii\widgets\Pjax',
                     $root,
-                    'the application root and point the @npm alias of the web and console configuration to its '
-                    . 'node_modules directory, the Yii 22.0 default.',
+                    'the application root and point the @npm alias to its node_modules directory, the Yii 22.0 default, in '
+                    . 'every configuration that defines it (web, console and usually tests).',
                 ),
             ],
             $results,

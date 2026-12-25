@@ -17,6 +17,7 @@ use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\Node\UnionType;
+use Rector\PhpParser\Node\FileNode;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -45,17 +46,21 @@ use function strtolower;
  *   `InvalidArgumentException`, because the clause is unreachable on Yii 22.0 either way.
  *
  * `::class` constants, strings and PHPDoc are left unchanged: comparing class names is not equivalent to an
- * `instanceof` check. `new` and `extends` are handled by {@see InvalidParamExceptionRector}. Matching is by name, so it
- * does not depend on the installed Yii version.
+ * `instanceof` check. An import that nothing uses any longer is removed, see {@see UnusedImports}. `new` and `extends`
+ * are handled by {@see InvalidParamExceptionRector}. Matching is by name, so it does not depend on the installed Yii
+ * version.
  */
 final class InvalidParamExceptionTypeRector extends AbstractRector implements DocumentedRuleInterface
 {
     private const string INVALID_ARGUMENT_EXCEPTION = 'yii\base\InvalidArgumentException';
     private const string INVALID_PARAM_EXCEPTION = 'yii\base\InvalidParamException';
 
+    public function __construct(private readonly UnusedImports $unusedImports) {}
+
     public function getNodeTypes(): array
     {
         return [
+            FileNode::class,
             TryCatch::class,
             Instanceof_::class,
             Param::class,
@@ -89,6 +94,10 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
 
     public function refactor(Node $node): Node|null
     {
+        if ($node instanceof FileNode) {
+            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION) ? $node : null;
+        }
+
         if ($node instanceof TryCatch) {
             return $this->refactorTryCatch($node);
         }
