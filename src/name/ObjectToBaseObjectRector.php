@@ -72,9 +72,13 @@ final class ObjectToBaseObjectRector extends AbstractRector implements Documente
     {
         assert($node instanceof FileNode);
 
+        // Imports apply to the statements of their namespace, or of the file without one.
+        $scopes = $node->isNamespaced()
+            ? array_filter($node->stmts, static fn(Stmt $stmt): bool => $stmt instanceof Namespace_)
+            : [$node];
         $changed = false;
 
-        foreach (UnusedImports::scopes($node) as $scope) {
+        foreach ($scopes as $scope) {
             $changed = $this->refactorScope($scope) || $changed;
         }
 
@@ -112,6 +116,23 @@ final class ObjectToBaseObjectRector extends AbstractRector implements Documente
             return $changed;
         }
 
-        return UnusedImports::removeFrom($scope, self::OBJECT, static fn(): bool => false) || $changed;
+        $stmts = [];
+
+        foreach ($scope->stmts as $stmt) {
+            $imports = $stmt instanceof Use_ || $stmt instanceof GroupUse ? UnusedImports::of($stmt, self::OBJECT) : [];
+
+            if ($imports !== []) {
+                $stmt = UnusedImports::without($stmt, $imports);
+                $changed = true;
+            }
+
+            if ($stmt !== null) {
+                $stmts[] = $stmt;
+            }
+        }
+
+        $scope->stmts = $stmts;
+
+        return $changed;
     }
 }

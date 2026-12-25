@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace yii\leap\name;
 
-use Closure;
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
 use PhpParser\Node\Name;
@@ -14,11 +13,13 @@ use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Nop;
 use PhpParser\Node\Stmt\Use_;
 use PhpParser\Node\UseItem;
+use PhpParser\NodeVisitor;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PhpParser\Node\FileNode;
 
 use function array_filter;
+use function in_array;
 use function preg_match;
 use function strtolower;
 
@@ -30,84 +31,64 @@ final readonly class UnusedImports
     public function __construct(private BetterNodeFinder $betterNodeFinder) {}
 
     /**
-     * Removes from `$file` the imports of `$class` whose short name or alias neither the code nor a PHPDoc comment uses.
+     * Returns the items of `$statement` that import `$class`.
      *
-     * A rule that rewrites names calls it for the {@see FileNode}, which Rector visits again after every rewrite.
-     *
-     * @return bool Whether `$file` changed.
+     * @return array<UseItem>
      */
-    public function remove(FileNode $file, string $class): bool
+    public static function of(Use_|GroupUse $statement, string $class): array
     {
-        $changed = false;
+        $prefix = $statement instanceof GroupUse ? $statement->prefix->toString() . '\\' : '';
 
-        foreach (self::scopes($file) as $scope) {
-            $changed = self::removeFrom(
-                $scope,
-                $class,
-                fn(UseItem $import): bool => $this->isUsed($scope, $import->getAlias()->toString()),
-            ) || $changed;
-        }
-
-        return $changed;
+        return array_filter(
+            $statement->uses,
+            static fn(UseItem $import): bool => strtolower($prefix . $import->name->toString()) === strtolower($class),
+        );
     }
 
     /**
-     * Removes the imports of `$class` for which `$isUsed` returns `false` from the statements of `$scope`.
+     * Removes from `$statement` the imports of `$class` whose short name or alias neither the code nor a PHPDoc comment
+     * uses.
      *
-     * @param Closure(UseItem): bool $isUsed
+     * A rule that rewrites names returns the result for each import statement, which Rector visits again after every
+     * rewrite. It must not change the {@see FileNode} instead: Rector then reflects every class of the file from its
+     * original positions and the text already rewritten on disk, which fails when that text is shorter.
      *
-     * @return bool Whether `$scope` changed.
+     * @param array<Node> $file Statements of the file that contains `$statement`.
+     *
+     * @return NodeVisitor::REMOVE_NODE|Stmt|null Statement to use instead, the instruction to remove it, or `null` without a change.
      */
-    public static function removeFrom(FileNode|Namespace_ $scope, string $class, Closure $isUsed): bool
+    public function remove(Use_|GroupUse $statement, string $class, array $file): Stmt|int|null
     {
-        $changed = false;
-        $stmts = [];
+        $unused = array_filter(
+            self::of($statement, $class),
+            fn(UseItem $import): bool => !$this->isUsed($statement, $import->getAlias()->toString(), $file),
+        );
 
-        foreach ($scope->stmts as $stmt) {
-            if ($stmt instanceof Use_ || $stmt instanceof GroupUse) {
-                $prefix = $stmt instanceof GroupUse ? $stmt->prefix->toString() . '\\' : '';
-                $kept = [];
-
-                foreach ($stmt->uses as $import) {
-                    if (strtolower($prefix . $import->name->toString()) === strtolower($class) && !$isUsed($import)) {
-                        $changed = true;
-                    } else {
-                        $kept[] = $import;
-                    }
-                }
-
-                $stmt->uses = $kept;
-
-                if ($kept === []) {
-                    $comments = $stmt->getComments();
-
-                    // The first import can carry the header comment of the file.
-                    if ($comments !== []) {
-                        $stmts[] = new Nop([AttributeKey::COMMENTS => $comments]);
-                    }
-
-                    continue;
-                }
-            }
-
-            $stmts[] = $stmt;
-        }
-
-        $scope->stmts = $stmts;
-
-        return $changed;
+        return $unused === [] ? null : self::without($statement, $unused) ?? NodeVisitor::REMOVE_NODE;
     }
 
     /**
-     * Returns the nodes whose statements share their imports: the namespaces of `$file`, or `$file` without one.
+     * Removes `$imports` from `$statement`.
      *
-     * @return array<FileNode|Namespace_>
+     * @param array<UseItem> $imports
+     *
+     * @return Stmt|null Statement to use instead, or `null` when nothing is left of it.
      */
-    public static function scopes(FileNode $file): array
+    public static function without(Use_|GroupUse $statement, array $imports): Stmt|null
     {
-        return $file->isNamespaced()
-            ? array_filter($file->stmts, static fn(Stmt $stmt): bool => $stmt instanceof Namespace_)
-            : [$file];
+        $statement->uses = array_filter(
+            $statement->uses,
+            static fn(UseItem $import): bool => !in_array($import, $imports, true),
+        );
+
+        if ($statement->uses !== []) {
+            return $statement;
+        }
+
+        $comments = $statement->getComments();
+
+        // The first import can carry the header comment of the file.
+        return $comments === [] ? null : new Nop([AttributeKey::COMMENTS => $comments]);
     }
 
     private static function isDocumentedWith(Node $node, string $alias): bool
@@ -121,17 +102,35 @@ final readonly class UnusedImports
         return false;
     }
 
-    private function isUsed(FileNode|Namespace_ $scope, string $alias): bool
+    /**
+     * Tells whether the namespace of `$statement`, or the file without one, uses `$alias`.
+     *
+     * An import statement uses it only in its PHPDoc: the names that it imports are not uses.
+     *
+     * @param array<Node> $file
+     */
+    private function isUsed(Use_|GroupUse $statement, string $alias, array $file): bool
     {
-        $code = array_filter(
-            $scope->stmts,
-            static fn(Stmt $stmt): bool => !$stmt instanceof Use_ && !$stmt instanceof GroupUse,
-        );
+        $inCode = static fn(Node $node): bool => self::isWrittenWith($node, $alias)
+            || self::isDocumentedWith($node, $alias);
 
-        return $this->betterNodeFinder->findFirst(
-            $code,
-            static fn(Node $node): bool => self::isWrittenWith($node, $alias) || self::isDocumentedWith($node, $alias),
-        ) !== null;
+        foreach ($this->betterNodeFinder->findInstancesOf($file, [FileNode::class, Namespace_::class]) as $scope) {
+            if (!in_array($statement, $scope->stmts, true)) {
+                continue;
+            }
+
+            foreach ($scope->stmts as $stmt) {
+                $isUsed = $stmt instanceof Use_ || $stmt instanceof GroupUse
+                    ? self::isDocumentedWith($stmt, $alias)
+                    : $this->betterNodeFinder->findFirst($stmt, $inCode) !== null;
+
+                if ($isUsed) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

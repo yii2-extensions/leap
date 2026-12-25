@@ -7,8 +7,10 @@ namespace yii\leap\name;
 use PhpParser\Node;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name\FullyQualified;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
-use Rector\PhpParser\Node\FileNode;
+use PhpParser\Node\Stmt\GroupUse;
+use PhpParser\Node\Stmt\Use_;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -37,7 +39,8 @@ final class InvalidParamExceptionRector extends AbstractRector implements Docume
     public function getNodeTypes(): array
     {
         return [
-            FileNode::class,
+            Use_::class,
+            GroupUse::class,
             New_::class,
             Class_::class,
         ];
@@ -60,10 +63,10 @@ final class InvalidParamExceptionRector extends AbstractRector implements Docume
         );
     }
 
-    public function refactor(Node $node): FileNode|New_|Class_|null
+    public function refactor(Node $node): Stmt|New_|int|null
     {
-        if ($node instanceof FileNode) {
-            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION) ? $node : null;
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION, $this->getFile()->getNewStmts());
         }
 
         if ($node instanceof New_) {

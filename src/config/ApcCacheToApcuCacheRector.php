@@ -11,7 +11,8 @@ use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
-use Rector\PhpParser\Node\FileNode;
+use PhpParser\Node\Stmt\GroupUse;
+use PhpParser\Node\Stmt\Use_;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -49,7 +50,8 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
     public function getNodeTypes(): array
     {
         return [
-            FileNode::class,
+            Use_::class,
+            GroupUse::class,
             Array_::class,
             New_::class,
         ];
@@ -72,10 +74,10 @@ final class ApcCacheToApcuCacheRector extends AbstractRector implements Document
         );
     }
 
-    public function refactor(Node $node): Node|null
+    public function refactor(Node $node): Node|int|null
     {
-        if ($node instanceof FileNode) {
-            return $this->unusedImports->remove($node, self::APC_CACHE) ? $node : null;
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::APC_CACHE, $this->getFile()->getNewStmts());
         }
 
         if ($node instanceof New_) {

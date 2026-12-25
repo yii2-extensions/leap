@@ -14,10 +14,11 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
+use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\TryCatch;
+use PhpParser\Node\Stmt\Use_;
 use PhpParser\Node\UnionType;
-use Rector\PhpParser\Node\FileNode;
 use Rector\Rector\AbstractRector;
 use Rector\RuleDoc\CodeSample\CodeSample;
 use Rector\RuleDoc\Contract\DocumentedRuleInterface;
@@ -60,7 +61,8 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
     public function getNodeTypes(): array
     {
         return [
-            FileNode::class,
+            Use_::class,
+            GroupUse::class,
             TryCatch::class,
             Instanceof_::class,
             Param::class,
@@ -92,10 +94,10 @@ final class InvalidParamExceptionTypeRector extends AbstractRector implements Do
         );
     }
 
-    public function refactor(Node $node): Node|null
+    public function refactor(Node $node): Node|int|null
     {
-        if ($node instanceof FileNode) {
-            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION) ? $node : null;
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            return $this->unusedImports->remove($node, self::INVALID_PARAM_EXCEPTION, $this->getFile()->getNewStmts());
         }
 
         if ($node instanceof TryCatch) {
